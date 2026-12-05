@@ -151,13 +151,35 @@
             }
         }
 
-        /* Đăng nhập: ẩn phần mềm khi chưa đăng nhập */
-        body:not(.authed) > *:not(#login-screen):not(script) { display: none !important; }
-        body.authed #login-screen { display: none !important; }
-        body:not(.is-admin) .admin-only { display: none !important; }
+        /* Màn hình đăng nhập */
+        #login-screen { display:none; position:fixed; inset:0; z-index:100; background:#0b2259; align-items:center; justify-content:center; padding:16px; overflow:auto; }
+        body.locked #login-screen { display:flex; }
+        body.locked > *:not(#login-screen):not(script) { visibility:hidden; }
+        #login-screen form { background:#fff; border-radius:14px; padding:24px; width:100%; max-width:360px; margin:auto; }
+        #login-screen label { display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px; }
+        #login-screen input { width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px 11px; font-size:14px; margin-bottom:12px; }
+        @media print { body.locked { display:none !important; } #login-screen { display:none !important; } }
     </style>
 </head>
-<body class="h-screen overflow-hidden flex flex-col">
+<body class="locked h-screen overflow-hidden flex flex-col">
+
+    <!-- Màn hình đăng nhập admin -->
+    <div id="login-screen">
+        <form onsubmit="login(event)">
+            <div style="font-weight:800;font-size:20px;color:#0b2259;text-align:center;">H-Istore POS</div>
+            <div style="font-size:12px;color:#64748b;text-align:center;margin-bottom:18px;">Đăng nhập quản trị</div>
+            <label for="login-user">Tài khoản</label>
+            <input id="login-user" autocomplete="username" required>
+            <label for="login-pass">Mật khẩu</label>
+            <input id="login-pass" type="password" autocomplete="current-password" required>
+            <div id="login-url-wrap">
+                <label for="login-url">Link Web App Google Sheet (/exec) - chỉ nhập lần đầu</label>
+                <input id="login-url" placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+            <div id="login-error" role="alert" style="color:#e11d48;font-size:13px;margin-bottom:10px;"></div>
+            <button id="login-button" type="submit" style="width:100%;padding:10px;border-radius:8px;background:#0b2259;color:#fff;font-weight:700;cursor:pointer;">Đăng nhập</button>
+        </form>
+    </div>
 
     <!-- Thanh công cụ trên cùng (Ẩn khi in) -->
     <header class="no-print bg-[#0b2259] text-white px-4 py-3 shadow-md flex flex-wrap items-center justify-between gap-3 z-20 shrink-0">
@@ -180,11 +202,12 @@
                 <i class="fa-solid fa-table"></i>
                 <span>Xuất Google Sheet</span>
             </button>
-            <button type="button" onclick="openAccountModal()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium rounded-lg cursor-pointer"><i class="fa-solid fa-user"></i> <span id="current-user">Tài khoản</span></button>
-            <button type="button" onclick="logout()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium rounded-lg cursor-pointer"><i class="fa-solid fa-right-from-bracket"></i> Đăng xuất</button>
             <button type="button" onclick="window.print()" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold rounded-lg shadow-md transition flex items-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-print"></i>
                 <span>In / Xuất PDF (A4)</span>
+            </button>
+            <button type="button" onclick="logout()" class="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-medium rounded-lg cursor-pointer">
+                <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
             </button>
         </div>
     </header>
@@ -194,41 +217,6 @@
         <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-sm font-medium">
             <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
             <span id="toast-msg">Thông báo</span>
-        </div>
-    </div>
-
-    <!-- Màn hình đăng nhập -->
-    <div id="login-screen" class="no-print" style="position:fixed;inset:0;z-index:100;background:#0b2259;display:flex;padding:16px;overflow:auto;">
-        <form onsubmit="login(event)" style="background:#fff;color:#0f172a;border-radius:14px;padding:20px;width:100%;max-width:360px;margin:auto;">
-            <div style="font-weight:800;font-size:20px;color:#0b2259;text-align:center;">H-Istore POS</div>
-            <div style="font-size:12px;color:#64748b;text-align:center;margin-bottom:14px;">Đăng nhập để sử dụng phần mềm</div>
-            <input id="login-user" placeholder="Tài khoản" autocomplete="username" autocapitalize="none" required style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:16px;margin-bottom:8px;color:#0f172a;background:#fff;">
-            <input id="login-pass" type="password" placeholder="Mật khẩu" autocomplete="current-password" required style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:16px;margin-bottom:8px;color:#0f172a;background:#fff;">
-            <div id="login-error" style="color:#e11d48;font-size:13px;margin-bottom:8px;"></div>
-            <button id="login-button" type="submit" style="width:100%;padding:10px;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;background:#0b2259;color:#fff;">Đăng nhập</button>
-        </form>
-    </div>
-
-    <!-- Quản lý tài khoản -->
-    <div id="account-modal" class="no-print" style="display:none;position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.65);padding:16px;overflow:auto;">
-        <div style="background:#fff;color:#0f172a;border-radius:14px;padding:20px;width:100%;max-width:360px;margin:auto;">
-            <form onsubmit="changePassword(event)">
-                <div style="font-weight:800;color:#0b2259;margin-bottom:8px;">Đổi mật khẩu của bạn</div>
-                <input id="pass-old" type="password" placeholder="Mật khẩu cũ" required style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:16px;margin-bottom:8px;color:#0f172a;background:#fff;">
-                <input id="pass-new" type="password" placeholder="Mật khẩu mới (ít nhất 6 ký tự)" minlength="6" required style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:16px;margin-bottom:8px;color:#0f172a;background:#fff;">
-                <button type="submit" style="width:100%;padding:10px;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;background:#0b2259;color:#fff;">Đổi mật khẩu</button>
-            </form>
-            <div class="admin-only" style="border-top:1px solid #e2e8f0;margin-top:14px;padding-top:12px;">
-                <form onsubmit="createUser(event)">
-                    <div style="font-weight:800;color:#0b2259;margin-bottom:8px;">Tạo tài khoản nhân viên</div>
-                    <input id="new-user" placeholder="Tên tài khoản (VD: nhanvien1)" autocapitalize="none" autocomplete="off" required style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:16px;margin-bottom:8px;color:#0f172a;background:#fff;">
-                    <input id="new-pass" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)" minlength="6" autocomplete="new-password" required style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:16px;margin-bottom:8px;color:#0f172a;background:#fff;">
-                    <button type="submit" style="width:100%;padding:10px;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;background:#0b2259;color:#fff;">Tạo tài khoản</button>
-                </form>
-                <div id="user-list" style="margin-top:10px;font-size:14px;"></div>
-            </div>
-            <div id="account-message" style="font-size:13px;margin:10px 0;"></div>
-            <button type="button" onclick="document.getElementById('account-modal').style.display='none'" style="width:100%;padding:10px;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;background:#0b2259;color:#fff;background:#e2e8f0;color:#0f172a;">Đóng</button>
         </div>
     </div>
 
@@ -1383,122 +1371,80 @@
             img.src = url;
         }
 
-        // ==================== XUẤT ĐƠN HÀNG SANG GOOGLE SHEET ====================
-        const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbzk4AvKbUlf28upxWxPfx730h_PTwM-bXT-sXx7CbO3oEdQ9wym3TTZgolrIZwey2R6Dg/exec';
+        // Dán link /exec vào giữa 2 dấu nháy để mọi máy khỏi phải nhập tay
+        const SHEET_URL = '';
+        const URL_PATTERN = /^https:\/\/script\.google\.com\/.+\/exec$/;
+        let memoryToken = '';
 
-        // ==================== ĐĂNG NHẬP & TÀI KHOẢN ====================
-        let authToken = '';
+        function getSheetUrl() {
+            return SHEET_URL || loadSetting('istore-sheet-url');
+        }
+        async function callSheet(url, payload) {
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+            return res.json();
+        }
 
-        async function callServer(data) {
-            const res = await fetch(DEFAULT_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) });
-            const result = await res.json();
-            if (result.auth) showLogin(result.error);
-            if (!result.ok) throw new Error(result.error || 'Có lỗi xảy ra');
-            return result;
+        // ==================== ĐĂNG NHẬP ADMIN ====================
+        function getToken() {
+            try { return sessionStorage.getItem('istore-token') || memoryToken; } catch (e) { return memoryToken; }
         }
-        function errorText(e) {
-            return e instanceof TypeError || e instanceof SyntaxError ? 'Không kết nối được máy chủ. Hãy kiểm tra mạng và Apps Script.' : e.message;
+        function setToken(token) {
+            memoryToken = token;
+            try { token ? sessionStorage.setItem('istore-token', token) : sessionStorage.removeItem('istore-token'); } catch (e) {}
         }
-        function setSession(token, user) {
-            authToken = token;
-            try {
-                sessionStorage.setItem('istore-token', token);
-                sessionStorage.setItem('istore-user', user);
-            } catch (e) {}
-            document.body.classList.toggle('authed', !!token);
-            document.body.classList.toggle('is-admin', user === 'admin');
-            document.getElementById('current-user').textContent = user || 'Tài khoản';
-            if (token) adjustPreviewScale();
-        }
-        function showLogin(message) {
-            setSession('', '');
-            document.getElementById('account-modal').style.display = 'none';
-            document.getElementById('login-error').textContent = message || '';
+        function showLogin(message = '') {
+            document.body.classList.add('locked');
+            document.getElementById('login-error').textContent = message;
+            document.getElementById('login-pass').value = '';
+            document.getElementById('login-url-wrap').style.display = SHEET_URL ? 'none' : 'block';
+            document.getElementById('login-url').value = getSheetUrl();
         }
         async function login(event) {
             event.preventDefault();
-            const button = document.getElementById('login-button');
             const error = document.getElementById('login-error');
+            const button = document.getElementById('login-button');
+            const url = SHEET_URL || document.getElementById('login-url').value.trim();
+            if (!URL_PATTERN.test(url)) {
+                error.textContent = 'Link chưa đúng. Cần link Web App kết thúc bằng /exec.';
+                return;
+            }
             button.disabled = true;
-            button.textContent = 'Đang đăng nhập...';
-            error.textContent = '';
+            error.textContent = 'Đang kiểm tra...';
             try {
-                const result = await callServer({ action: 'login', username: document.getElementById('login-user').value, password: document.getElementById('login-pass').value });
-                if (!result.token) throw new Error('Apps Script chưa được cập nhật bản mới');
-                document.getElementById('login-pass').value = '';
-                setSession(result.token, result.user);
+                const result = await callSheet(url, {
+                    action: 'login',
+                    username: document.getElementById('login-user').value.trim(),
+                    password: document.getElementById('login-pass').value
+                });
+                if (result.ok && result.token) {
+                    saveSetting('istore-sheet-url', url);
+                    setToken(result.token);
+                    document.getElementById('login-pass').value = '';
+                    error.textContent = '';
+                    document.body.classList.remove('locked');
+                    adjustPreviewScale();
+                } else {
+                    const messages = {
+                        wrong: 'Sai tài khoản hoặc mật khẩu.',
+                        locked: 'Nhập sai quá nhiều lần. Thử lại sau 10 phút.',
+                        nopassword: 'Chưa đặt ADMIN_PASSWORD trong Apps Script.'
+                    };
+                    error.textContent = messages[result.error] || 'Không đăng nhập được. Kiểm tra lại Apps Script.';
+                }
             } catch (e) {
-                error.textContent = errorText(e);
+                error.textContent = 'Không kết nối được. Kiểm tra mạng, link và quyền truy cập "Bất kỳ ai".';
             } finally {
                 button.disabled = false;
-                button.textContent = 'Đăng nhập';
             }
         }
         function logout() {
-            if (!confirm('Đăng xuất? Đơn đang nhập sẽ bị xoá.')) return;
-            callServer({ action: 'logout', token: authToken }).catch(() => {});
+            const token = getToken();
+            if (token) callSheet(getSheetUrl(), { action: 'logout', token: token }).catch(() => {});
+            setToken('');
             resetNewOrder(true);
-            lastExport = '';
-            showLogin('');
+            closeQrModal();
+            showLogin();
         }
-        function accountMessage(text, isError) {
-            const el = document.getElementById('account-message');
-            el.textContent = text;
-            el.style.color = isError ? '#e11d48' : '#059669';
-        }
-        async function accountAction(data, success) {
-            accountMessage('Đang xử lý...');
-            try {
-                const result = await callServer(Object.assign({ token: authToken }, data));
-                if (result.users) renderUsers(result.users);
-                accountMessage(success);
-                return true;
-            } catch (e) {
-                accountMessage(errorText(e), true);
-                return false;
-            }
-        }
-        function renderUsers(users) {
-            const list = document.getElementById('user-list');
-            list.innerHTML = '';
-            users.forEach(name => {
-                const row = document.createElement('div');
-                row.style.cssText = 'display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;';
-                row.appendChild(document.createElement('span')).textContent = name;
-                if (name !== 'admin') {
-                    const del = row.appendChild(document.createElement('button'));
-                    del.type = 'button';
-                    del.textContent = 'Xoá';
-                    del.style.cssText = 'color:#e11d48;font-weight:700;cursor:pointer;';
-                    del.onclick = () => {
-                        if (confirm(`Xoá tài khoản ${name}?`)) accountAction({ action: 'deleteUser', username: name }, 'Đã xoá tài khoản');
-                    };
-                }
-                list.appendChild(row);
-            });
-        }
-        function openAccountModal() {
-            document.getElementById('account-modal').style.display = 'block';
-            document.getElementById('user-list').innerHTML = '';
-            accountMessage('');
-            if (document.body.classList.contains('is-admin')) accountAction({ action: 'listUsers' }, '');
-        }
-        async function createUser(event) {
-            event.preventDefault();
-            const form = event.target;
-            if (await accountAction({ action: 'createUser', username: document.getElementById('new-user').value, password: document.getElementById('new-pass').value }, 'Đã tạo tài khoản')) form.reset();
-        }
-        async function changePassword(event) {
-            event.preventDefault();
-            const form = event.target;
-            if (await accountAction({ action: 'changePassword', oldPassword: document.getElementById('pass-old').value, newPassword: document.getElementById('pass-new').value }, 'Đã đổi mật khẩu')) form.reset();
-        }
-        window.addEventListener('DOMContentLoaded', () => {
-            try {
-                const token = sessionStorage.getItem('istore-token');
-                if (token) setSession(token, sessionStorage.getItem('istore-user') || '');
-            } catch (e) {}
-        });
 
         // ==================== XUẤT ĐƠN HÀNG SANG GOOGLE SHEET ====================
         let lastExport = '';
@@ -1551,6 +1497,12 @@
                 showToast('Đơn hàng chưa có sản phẩm!', true);
                 return;
             }
+            const url = getSheetUrl();
+            const token = getToken();
+            if (!url || !token) {
+                showLogin('Vui lòng đăng nhập lại.');
+                return;
+            }
             const order = collectOrder();
             order.key = orderKey(JSON.stringify(order));
             if (lastExport === order.key) {
@@ -1561,12 +1513,17 @@
             button.disabled = true;
             showToast('Đang gửi đơn hàng...');
             try {
-                const result = await callServer({ action: 'export', token: authToken, order: order });
-                if (!result.saved) throw new Error('Apps Script chưa được cập nhật bản mới');
+                const result = await callSheet(url, { action: 'save', token: token, order: order });
+                if (result.error === 'auth') {
+                    setToken('');
+                    showLogin('Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi bấm xuất (đơn đang nhập vẫn còn).');
+                    return;
+                }
+                if (!result.ok) throw new Error(result.error);
                 lastExport = order.key;
                 showToast('Đã xuất đơn hàng vào Google Sheet');
             } catch (e) {
-                showToast('Chưa xác nhận được việc lưu: ' + errorText(e), true);
+                showToast('Chưa xác nhận được việc lưu. Hãy kiểm tra Sheet và cài đặt Apps Script.', true);
             } finally {
                 button.disabled = false;
             }
@@ -1625,6 +1582,9 @@
         window.addEventListener('DOMContentLoaded', () => {
             resetNewOrder(true);
             adjustPreviewScale();
+            // Còn phiên trong tab này thì vào thẳng; máy chủ vẫn kiểm tra lại khi lưu
+            if (getToken() && getSheetUrl()) document.body.classList.remove('locked');
+            else showLogin();
         });
     </script>
 </body>
