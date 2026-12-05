@@ -1346,15 +1346,19 @@
 
         // ==================== XUẤT ĐƠN HÀNG SANG GOOGLE SHEET ====================
         let lastExport = '';
+        const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbzk4AvKbUlf28upxWxPfx730h_PTwM-bXT-sXx7CbO3oEdQ9wym3TTZgolrIZwey2R6Dg/exec';
+        function getSheetUrl() {
+            return loadSetting('istore-sheet-url-v2') || DEFAULT_SHEET_URL;
+        }
         function setSheetUrl() {
-            const input = prompt('Dán link Web App của Apps Script (kết thúc bằng /exec):', loadSetting('istore-sheet-url'));
+            const input = prompt('Dán link Web App của Apps Script (kết thúc bằng /exec):', getSheetUrl());
             if (input === null) return '';
             const url = input.trim();
             if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) {
                 showToast('Link chưa đúng. Cần link Web App kết thúc bằng /exec, không phải link Sheet.', true);
                 return '';
             }
-            saveSetting('istore-sheet-url', url);
+            saveSetting('istore-sheet-url-v2', url);
             showToast('Đã lưu link Google Sheet');
             return url;
         }
@@ -1407,7 +1411,7 @@
                 showToast('Đơn hàng chưa có sản phẩm!', true);
                 return;
             }
-            const url = loadSetting('istore-sheet-url') || setSheetUrl();
+            const url = getSheetUrl();
             if (!url) return;
             const order = collectOrder();
             order.key = orderKey(JSON.stringify(order));
