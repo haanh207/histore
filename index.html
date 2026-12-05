@@ -157,7 +157,7 @@
         body.locked > *:not(#login-screen):not(script) { visibility:hidden; }
         #login-screen form { background:#fff; border-radius:14px; padding:24px; width:100%; max-width:360px; margin:auto; }
         #login-screen label { display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px; }
-        #login-screen input { width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px 11px; font-size:14px; margin-bottom:12px; }
+        #login-screen input { box-sizing:border-box; width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px 11px; font-size:14px; margin-bottom:12px; }
         @media print { body.locked { display:none !important; } #login-screen { display:none !important; } }
     </style>
 </head>
@@ -1372,7 +1372,7 @@
         }
 
         // Dán link /exec vào giữa 2 dấu nháy để mọi máy khỏi phải nhập tay
-        const SHEET_URL = '';
+        const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxxXCLsfQvpCCbmEji6YrIm-ble-LVuaHTZo4CG8mOLCd_C8m-eVgPMtxbZV3KdG4dGnw/exec';
         const URL_PATTERN = /^https:\/\/script\.google\.com\/.+\/exec$/;
         let memoryToken = '';
 
