@@ -1676,6 +1676,8 @@
         const newKey = () => 'R' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
         const showDate = s => { const m = String(s).match(/^(\d{4})-(\d\d)-(\d\d)(.*)$/); return m ? `${m[3]}/${m[2]}/${m[1]}${m[4]}` : s; };
         const todayISO = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+        // Tình trạng gồm cột Tình trạng và cột Ghi chú cũ (tránh mất dữ liệu đã nhập trước đây)
+        const condText = s => [s.condition, s.note].filter(Boolean).join(', ');
         const inStock = () => db.stock.filter(s => s.remaining > 0);
 
         function category(name) {
@@ -1866,7 +1868,8 @@
                     ${field('ap-q', 'Tìm tên, IMEI, tình trạng', 'type="search"')}
                     ${select('ap-cat', 'Dòng máy', [['', 'Tất cả'], ...opts(['iPhone', 'iPad', 'Apple Pencil', 'Mac', 'Apple Watch', 'AirPods'])])}
                     ${select('ap-status', 'Trạng thái', [['stock', 'Đang trong kho'], ['', 'Tất cả'], ...opts(STATUSES)])}
-                    </div><div id="ap-table" style="margin-top:10px"></div></div>`,
+                    </div><div id="ap-table" style="margin-top:10px"></div></div>
+                    <div class="card"><h2>Tổng theo sản phẩm</h2><div class="muted" style="margin-bottom:6px">Gộp theo tên và dung lượng (không phân biệt màu), theo bộ lọc đang chọn.</div><div id="ap-sum"></div></div>`,
                 init: onFilter,
                 update() {
                     const all = db.stock.filter(isApple);
@@ -1874,8 +1877,17 @@
                     $('apple-stats').innerHTML = stats([['Máy đang trong kho', sum(all, s => s.remaining)], ['Chờ kiểm tra', count(s => s.status === 'Chờ kiểm tra')], ['Đang sửa', count(s => s.status === 'Đang sửa')], ['Đã đặt cọc', count(s => s.status === 'Đã đặt cọc')]]);
                     const st = val('ap-status');
                     const list = all.filter(s => (!val('ap-cat') || category(s.name) === val('ap-cat')) && (st === 'stock' ? s.remaining > 0 : !st || s.status === st) && matchText(val('ap-q'), s.name, s.imei, s.condition, s.note));
-                    $('ap-table').innerHTML = table([['Sản phẩm'], ['IMEI / Seri'], ['Tình trạng'], ['Pin'], ['Trạng thái'], ['Giá bán', 'num'], ['']], list.map(s => `<tr>
-                        <td><b>${esc(s.name)}</b><div class="muted">${esc(s.note)}</div></td><td>${esc(s.imei)}</td><td>${esc(s.condition)}</td>
+                    const total = { n: sum(list, s => s.remaining || 1), price: sum(list, s => (Number(s.price) || 0) * (s.remaining || 1)) };
+                    const groups = {};
+                    list.forEach(s => {
+                        const key = s.name.replace(/\s*-\s*[^-]*$/, '').trim();
+                        const g = groups[fold(key)] || (groups[fold(key)] = { name: key, n: 0, price: 0 });
+                        g.n += s.remaining || 1; g.price += (Number(s.price) || 0) * (s.remaining || 1);
+                    });
+                    $('ap-sum').innerHTML = table([['STT'], ['Sản phẩm'], ['Số lượng', 'num'], ['Tổng giá bán', 'num']], Object.values(groups).sort((a, b) => a.name.localeCompare(b.name)).map((g, i) => `<tr><td>${i + 1}</td><td><b>${esc(g.name)}</b></td><td class="num">${g.n}</td><td class="num">${money(g.price)}</td></tr>`)
+                        .concat([`<tr style="background:#f1f5f9;font-weight:800"><td></td><td>TỔNG CỘNG</td><td class="num">${total.n}</td><td class="num">${money(total.price)}</td></tr>`]), 'Không có dữ liệu');
+                    $('ap-table').innerHTML = table([['STT'], ['Sản phẩm'], ['IMEI / Seri'], ['Tình trạng'], ['Ngày nhập'], ['Pin'], ['Trạng thái'], ['Giá bán', 'num'], ['']], list.map((s, i) => `<tr>
+                        <td>${i + 1}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${esc(condText(s))}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10))) || '-'}</td>
                         <td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${statusTag(s.status)}</td><td class="num">${money(s.price)}</td>
                         <td style="white-space:nowrap"><button class="btn sm ghost" data-edit="${esc(s.id)}">Sửa</button> ${s.remaining > 0 ? `<button class="btn sm" data-sell="${esc(s.id)}">Lên đơn</button>` : ''}</td></tr>`), 'Không có máy phù hợp');
                 }
@@ -1916,8 +1928,8 @@
                       .sort((a, b) => b.date.localeCompare(a.date));
                     const known = rows.filter(r => r.s.cost !== '' && r.price !== '');
                     $('sd-stats').innerHTML = stats([['Số máy đã bán', sum(rows, r => r.s.qtyIn)], ['Doanh thu', money(sum(rows, r => r.price))], ['Lãi (máy có giá nhập)', money(sum(known, r => r.price - r.s.cost))]]);
-                    $('sd-table').innerHTML = table([['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map(r => `<tr>
-                        <td><b>${esc(r.s.name)}</b></td><td>${esc(r.s.imei)}</td><td>${esc(r.s.condition)}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
+                    $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
+                        <td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td><td>${esc(r.s.imei)}</td><td>${esc(condText(r.s))}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
                         <td>${esc(r.partner)}<div class="muted">${esc(r.number)}</div></td><td class="num">${money(r.price)}</td></tr>`), 'Chưa có máy nào đã bán');
                     $('sd-orders').innerHTML = table([['Số HĐ'], ['Ngày'], ['Khách'], ['Khách trả', 'num'], ['PDF'], ['']], db.orders.slice(0, 30).map(o => `<tr>
                         <td><b>${esc(o.number)}</b></td><td>${esc(showDate(o.datetime))}</td><td>${esc(o.customer)}</td><td class="num">${money(o.total)}</td>
@@ -1997,8 +2009,8 @@
                     const missing = sum(rows, g => g.missing);
                     $('st-stats').innerHTML = stats([['Số lượng tồn', sum(rows, g => g.qty)], ['Vốn đang tồn', money(sum(rows, g => g.cost))], ['Giá bán dự kiến', money(sum(rows, g => g.price))], ['Tồn trên 60 ngày', sum(list.filter(s => days(s) > 60), s => s.remaining)]])
                         + (missing ? `<div class="muted" style="margin-top:6px">${missing} sản phẩm chưa có giá nhập nên chưa tính vào vốn tồn.</div>` : '');
-                    $('st-table').innerHTML = table([['Sản phẩm'], ['Nhóm'], ['Tồn', 'num'], ['Vốn tồn', 'num'], ['Giá bán dự kiến', 'num'], ['Lâu nhất', 'num']], rows.map(g => `<tr>
-                        <td><b>${esc(g.name)}</b></td><td>${category(g.name)}</td><td class="num">${g.qty}</td><td class="num">${money(g.cost)}${g.missing ? ' *' : ''}</td><td class="num">${money(g.price)}</td>
+                    $('st-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Nhóm'], ['Tồn', 'num'], ['Vốn tồn', 'num'], ['Giá bán dự kiến', 'num'], ['Lâu nhất', 'num']], rows.map((g, i) => `<tr>
+                        <td>${i + 1}</td><td><b>${esc(g.name)}</b></td><td>${category(g.name)}</td><td class="num">${g.qty}</td><td class="num">${money(g.cost)}${g.missing ? ' *' : ''}</td><td class="num">${money(g.price)}</td>
                         <td class="num">${g.days === null ? '-' : g.days + ' ngày'}</td></tr>`), 'Kho đang trống');
                 }
             },
