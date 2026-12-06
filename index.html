@@ -159,6 +159,43 @@
         #login-screen label { display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px; }
         #login-screen input { box-sizing:border-box; width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px 11px; font-size:14px; margin-bottom:12px; }
         @media print { body.locked { display:none !important; } #login-screen { display:none !important; } }
+        /* ==================== MENU & CÁC MỤC QUẢN LÝ ==================== */
+        @media screen { .view-hidden { display: none !important; } }
+        #main-nav { display:flex; gap:4px; overflow-x:auto; background:#07163b; padding:6px 12px; flex-shrink:0; }
+        #main-nav button { white-space:nowrap; color:#bfdbfe; font-size:13px; font-weight:600; padding:7px 12px; border-radius:8px; cursor:pointer; }
+        #main-nav button[aria-current="page"] { background:#fff; color:#0b2259; }
+        #page-view { flex:1; overflow:auto; padding:16px; }
+        #page-view .wrap { width:100%; min-width:0; max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+        #page-view .wrap > *, .stats > * { min-width:0; }
+        #page-view { min-width:0; width:100%; }
+        .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px; }
+        .card h2 { font-size:14px; font-weight:800; color:#0b2259; text-transform:uppercase; margin-bottom:10px; }
+        .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+        .stat span { display:block; font-size:12px; color:#64748b; }
+        .stat b { font-size:20px; color:#0b2259; font-variant-numeric:tabular-nums; }
+        .filters, .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; align-items:end; }
+        .fld label { display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:3px; }
+        .fld input, .fld select, .fld textarea { width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:7px 10px; font-size:13px; background:#fff; }
+        .btn { background:#0b2259; color:#fff; font-weight:700; font-size:13px; padding:8px 14px; border-radius:8px; cursor:pointer; }
+        .btn:disabled { opacity:.5; cursor:wait; }
+        .btn.sm { padding:4px 9px; font-size:12px; }
+        .btn.ghost { background:#e2e8f0; color:#0f172a; }
+        .btn.danger { background:#e11d48; }
+        .scroll { overflow-x:auto; }
+        table.data { width:100%; border-collapse:collapse; font-size:13px; }
+        table.data th { text-align:left; font-size:11px; text-transform:uppercase; color:#64748b; border-bottom:2px solid #e2e8f0; padding:7px 8px; white-space:nowrap; }
+        table.data td { border-bottom:1px solid #f1f5f9; padding:7px 8px; vertical-align:top; }
+        table.data .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+        .tag { display:inline-block; font-size:11px; font-weight:700; padding:2px 7px; border-radius:99px; background:#e2e8f0; white-space:nowrap; }
+        .tag.ok { background:#d1fae5; color:#065f46; } .tag.warn { background:#fef3c7; color:#92400e; } .tag.bad { background:#ffe4e6; color:#9f1239; }
+        .muted { color:#64748b; font-size:12px; }
+        .bars { display:flex; align-items:flex-end; gap:3px; height:150px; overflow-x:auto; padding-top:6px; }
+        .bars div { flex:1; min-width:10px; max-width:48px; background:#1d4ed8; border-radius:4px 4px 0 0; }
+        .bars div.neg { background:#e11d48; }
+        #edit-modal { display:none; position:fixed; inset:0; z-index:60; background:rgba(15,23,42,.65); align-items:center; justify-content:center; padding:16px; }
+        #edit-modal > form { background:#fff; border-radius:14px; padding:18px; width:100%; max-width:440px; max-height:100%; overflow:auto; display:flex; flex-direction:column; gap:10px; }
+        /* html2canvas lệch chữ khi img là block */
+        .pdf-stage img { display:inline-block !important; }
     </style>
 </head>
 <body class="locked h-screen overflow-hidden flex flex-col">
@@ -194,15 +231,15 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="resetNewOrder()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+            <button data-invoice-only type="button" onclick="resetNewOrder()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-rotate-right"></i>
                 <span>Làm mới đơn</span>
             </button>
-            <button type="button" id="btn-export-sheet" onclick="exportToSheet()" class="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold rounded-lg shadow-md transition flex items-center gap-2 cursor-pointer">
+            <button data-invoice-only type="button" id="btn-export-sheet" onclick="exportToSheet()" class="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold rounded-lg shadow-md transition flex items-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-table"></i>
-                <span>Xuất Google Sheet</span>
+                <span>Xuất Google Sheet + PDF</span>
             </button>
-            <button type="button" onclick="window.print()" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold rounded-lg shadow-md transition flex items-center gap-2 cursor-pointer">
+            <button data-invoice-only type="button" onclick="window.print()" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold rounded-lg shadow-md transition flex items-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-print"></i>
                 <span>In / Xuất PDF (A4)</span>
             </button>
@@ -211,6 +248,15 @@
             </button>
         </div>
     </header>
+
+    <nav id="main-nav" class="no-print">
+        <button type="button" data-view="invoice" aria-current="page"><i class="fa-solid fa-file-invoice"></i> Lập hoá đơn</button>
+        <button type="button" data-view="apple"><i class="fa-brands fa-apple"></i> Tình trạng SP Apple</button>
+        <button type="button" data-view="moves"><i class="fa-solid fa-right-left"></i> Xuất / Nhập máy</button>
+        <button type="button" data-view="import"><i class="fa-solid fa-box-open"></i> Nhập kho</button>
+        <button type="button" data-view="stock"><i class="fa-solid fa-warehouse"></i> Tồn kho</button>
+        <button type="button" data-view="profit"><i class="fa-solid fa-chart-column"></i> Lợi nhuận</button>
+    </nav>
 
     <!-- Thông báo nổi (Thay thế alert) -->
     <div id="toast-box" class="no-print fixed bottom-5 left-5 z-50 hidden transform transition-all duration-300">
@@ -234,6 +280,17 @@
             </div>
         </div>
     </div>
+
+    <!-- Các mục quản lý -->
+    <main id="page-view" class="no-print view-hidden">
+        <div class="wrap">
+            <div style="text-align:right"><button type="button" class="btn sm ghost" onclick="refreshData(false)"><i class="fa-solid fa-rotate"></i> Tải lại dữ liệu</button></div>
+            <div id="view-body" class="wrap"></div>
+        </div>
+    </main>
+    <div id="edit-modal" class="no-print"><form onsubmit="saveEdit(event)"><div id="edit-body" style="display:flex;flex-direction:column;gap:10px"></div>
+        <div style="display:flex;gap:8px"><button class="btn" type="submit" style="flex:1">Lưu</button><button class="btn ghost" type="button" style="flex:1" onclick="document.getElementById('edit-modal').style.display='none'">Đóng</button></div></form></div>
+    <datalist id="dl-imei"></datalist><datalist id="dl-names"></datalist><datalist id="dl-allnames"></datalist>
 
     <!-- Bố cục chính 2 cột -->
     <div class="main-layout flex-1 flex flex-col lg:flex-row overflow-hidden">
@@ -303,12 +360,12 @@
                 <div class="space-y-2.5">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1" id="label-item-name">Tên sản phẩm / Hàng hóa *</label>
-                        <input type="text" id="new-item-name" placeholder="VD: iPhone 16 Pro Max 256GB - Titan Sa Mạc" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#0b2259] focus:outline-none">
+                        <input type="text" id="new-item-name" list="dl-names" autocomplete="off" placeholder="VD: iPhone 16 Pro Max 256GB - Titan Sa Mạc" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#0b2259] focus:outline-none">
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Số Seri / IMEI</label>
-                        <input type="text" id="new-item-sub" placeholder="VD: 356701234564822" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#0b2259] focus:outline-none">
+                        <input type="text" id="new-item-sub" list="dl-imei" autocomplete="off" placeholder="VD: 356701234564822" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-[#0b2259] focus:outline-none">
                     </div>
 
                     <div>
@@ -1423,6 +1480,7 @@
                     error.textContent = '';
                     document.body.classList.remove('locked');
                     adjustPreviewScale();
+                    refreshData();
                 } else {
                     const messages = {
                         wrong: 'Sai tài khoản hoặc mật khẩu.',
@@ -1443,6 +1501,7 @@
             setToken('');
             resetNewOrder(true);
             closeQrModal();
+            resetData();
             showLogin();
         }
 
@@ -1463,6 +1522,7 @@
             const lines = pick => items.map((i, n) => `${n + 1}. ${pick(i) || '-'}`).join('\n');
             const hasDevice = items.some(i => i.type === 'normal');
             return {
+                lines: items.map(i => ({ type: i.type, name: i.name, sub: i.sub, condition: i.condition || '', qty: Number(i.qty), price: Number(i.price), discount: i.type === 'tradein' ? 0 : Number(i.discount), stockId: i.stockId || '' })),
                 number: val('invoice-number'),
                 datetime: val('invoice-datetime'),
                 staff: val('staff-name'),
@@ -1510,18 +1570,33 @@
                 return;
             }
             const button = document.getElementById('btn-export-sheet');
+            if (button.disabled) return;
             button.disabled = true;
-            showToast('Đang gửi đơn hàng...');
+            showToast('Đang tạo PDF và gửi đơn hàng...');
             try {
-                const result = await callSheet(url, { action: 'save', token: token, order: order });
+                const pdf = await buildInvoicePdf();
+                const result = await callSheet(url, { action: 'save', token: token, order: order, pdf: pdf });
                 if (result.error === 'auth') {
                     setToken('');
                     showLogin('Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi bấm xuất (đơn đang nhập vẫn còn).');
                     return;
                 }
+                if (result.error === 'number') {
+                    document.getElementById('invoice-number').value = result.next;
+                    renderInvoice();
+                    alert(`Số hoá đơn ${order.number} đã dùng rồi. Đã đổi sang ${result.next}, hãy bấm xuất lại.\n(Nếu bạn đang sửa đơn cũ: huỷ đơn đó ở mục Xuất / Nhập máy trước.)`);
+                    return;
+                }
+                if (result.error === 'invalid' || result.error === 'server') {
+                    alert('Chưa xuất được đơn: ' + result.message);
+                    return;
+                }
                 if (!result.ok) throw new Error(result.error);
-                lastExport = order.key;
-                showToast('Đã xuất đơn hàng vào Google Sheet');
+                if (!result.pdfUrl && !(result.warnings || []).length) throw new Error('Apps Script chưa cập nhật bản mới');
+                if (result.pdfUrl) lastExport = order.key;
+                if ((result.warnings || []).length) alert('Lưu ý:\n- ' + result.warnings.join('\n- '));
+                showToast(result.pdfUrl ? 'Đã xuất đơn và lưu PDF vào Google Sheet' : 'Đã lưu đơn, chưa có PDF', !result.pdfUrl);
+                refreshData();
             } catch (e) {
                 showToast('Chưa xác nhận được việc lưu. Hãy kiểm tra Sheet và cài đặt Apps Script.', true);
             } finally {
@@ -1544,6 +1619,7 @@
             document.getElementById('customer-name').value = '';
             document.getElementById('customer-phone').value = '';
             items = [];
+            pickedStockId = '';
             isPaid = false;
             paidUndo = null;
             document.getElementById('pay-transfer').value = '';
@@ -1555,6 +1631,7 @@
             setItemType('normal');
             renderCartList();
             renderInvoice();
+            if (typeof db !== 'undefined' && db.loaded) suggestNumber();
             if (!silent) {
                 showToast('Đã làm mới hóa đơn trống');
             }
@@ -1585,6 +1662,387 @@
             // Còn phiên trong tab này thì vào thẳng; máy chủ vẫn kiểm tra lại khi lưu
             if (getToken() && getSheetUrl()) document.body.classList.remove('locked');
             else showLogin();
+        });
+    </script>
+    <script>
+        // ==================== DỮ LIỆU KHO / SỔ NHẬP XUẤT ====================
+        let db = { stock: [], ledger: [], orders: [], loaded: false };
+        let currentView = 'invoice';
+        const STATUSES = ['Còn hàng', 'Chờ kiểm tra', 'Đang sửa', 'Đã đặt cọc', 'Đã bán', 'Đã xuất'];
+        const $ = id => document.getElementById(id);
+        const esc = v => escapeHTML(String(v == null ? '' : v));
+        const money = v => v === '' || v == null ? '-' : (v < 0 ? '-' : '') + formatNumber(Math.abs(v)) + 'đ';
+        const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+        const newKey = () => 'R' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        const showDate = s => { const m = String(s).match(/^(\d{4})-(\d\d)-(\d\d)(.*)$/); return m ? `${m[3]}/${m[2]}/${m[1]}${m[4]}` : s; };
+        const todayISO = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+        const inStock = () => db.stock.filter(s => s.remaining > 0);
+
+        function category(name) {
+            const n = fold(name);
+            if (/^(op|cuong luc|kinh|sac|cu sac|cap|day|bao da|phu kien|adapter)\b/.test(n)) return 'Phụ kiện';
+            if (/pencil|apple pen\b/.test(n)) return 'Apple Pencil';
+            if (/iphone/.test(n)) return 'iPhone';
+            if (/ipad/.test(n)) return 'iPad';
+            if (/macbook|imac|mac mini|mac studio/.test(n)) return 'Mac';
+            if (/apple watch/.test(n)) return 'Apple Watch';
+            if (/airpods/.test(n)) return 'AirPods';
+            return 'Khác';
+        }
+        const isApple = s => !['Phụ kiện', 'Khác'].includes(category(s.name));
+
+        async function api(action, data = {}) {
+            const url = getSheetUrl(), token = getToken();
+            if (!url || !token) { showLogin('Vui lòng đăng nhập lại.'); throw new Error('auth'); }
+            const result = await callSheet(url, Object.assign({ action, token }, data));
+            if (result.error === 'auth') { setToken(''); showLogin('Phiên đăng nhập đã hết hạn. Đăng nhập lại.'); throw new Error('auth'); }
+            return result;
+        }
+        async function refreshData(silent = true) {
+            try {
+                const r = await api('data');
+                if (!r.ok) throw new Error(r.message || (r.error ? r.error : 'Apps Script chưa cập nhật bản mới'));
+                if (!r.stock) throw new Error('Apps Script chưa cập nhật bản mới');
+                db = { stock: r.stock, ledger: r.ledger, orders: r.orders, tabs: r.tabs, loaded: true };
+                fillDatalists();
+                suggestNumber();
+                renderView();
+                if (!silent) showToast('Đã tải dữ liệu mới nhất');
+            } catch (e) {
+                if (e.message !== 'auth') showToast('Không tải được dữ liệu kho: ' + e.message, true);
+            }
+        }
+        // Đơn trống thì tự đặt số hoá đơn chưa dùng
+        function suggestNumber() {
+            if (items.length) return;
+            const input = $('invoice-number');
+            const prefix = input.value.replace(/-\d+$/, '');
+            const used = db.orders.filter(o => o.state !== 'Đã huỷ' && o.number.startsWith(prefix + '-')).map(o => Number(o.number.split('-').pop()) || 0);
+            input.value = `${prefix}-${String(Math.max(0, ...used) + 1).padStart(2, '0')}`;
+            renderInvoice();
+        }
+        function fillDatalists() {
+            $('dl-imei').innerHTML = inStock().filter(s => s.imei).map(s => `<option value="${esc(s.imei)}">${esc(s.name)} · ${esc(s.condition)}</option>`).join('');
+            $('dl-names').innerHTML = [...new Set(inStock().filter(s => !s.imei).map(s => s.name))].map(n => `<option value="${esc(n)}"></option>`).join('');
+            $('dl-allnames').innerHTML = [...new Set(db.stock.map(s => s.name))].map(n => `<option value="${esc(n)}"></option>`).join('');
+        }
+
+        // ==================== CHỌN HÀNG TỪ KHO KHI LẬP HOÁ ĐƠN ====================
+        let pickedStockId = '';
+        function pickStock(s) {
+            pickedStockId = s.id;
+            $('new-item-name').value = s.name;
+            if (s.imei) $('new-item-sub').value = s.imei;
+            $('new-item-condition').value = [s.condition, s.battery ? `Pin ${String(s.battery).replace('%', '')}%` : ''].filter(Boolean).join(', ');
+            if (s.price !== '') $('new-item-price').value = s.price;
+            onNewPriceInput();
+        }
+        function setupPickers() {
+            $('new-item-sub').addEventListener('input', e => {
+                if (currentItemType === 'tradein') return;
+                const found = inStock().filter(x => x.imei && fold(x.imei) === fold(e.target.value.trim()));
+                pickedStockId = '';
+                if (found.length === 1) { pickStock(found[0]); showToast('Đã lấy thông tin máy từ kho'); }
+                else if (found.length > 1) showToast('Có nhiều máy trùng mã. Chọn ở mục Tình trạng SP Apple rồi bấm "Lên đơn"', true);
+            });
+            $('new-item-name').addEventListener('change', e => {
+                if (currentItemType === 'tradein') return;
+                const s = inStock().find(x => !x.imei && x.name === e.target.value.trim());
+                if (s) pickStock(s);
+            });
+            const originalAdd = addItem;
+            addItem = function () {
+                const before = items.length;
+                originalAdd();
+                if (items.length > before) { items[items.length - 1].stockId = pickedStockId; pickedStockId = ''; }
+            };
+        }
+        function sellDevice(id) {
+            const s = db.stock.find(x => x.id === id);
+            if (!s) return;
+            if (s.imei && items.some(i => i.stockId === s.id)) return showToast('Máy này đã có trong hoá đơn', true);
+            showView('invoice');
+            setItemType('normal');
+            pickStock(s);
+            addItem();
+        }
+
+        // ==================== PDF HOÁ ĐƠN ====================
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                if (document.querySelector(`script[src="${src}"]`)) return resolve();
+                const el = document.createElement('script');
+                el.src = src; el.onload = resolve; el.onerror = () => { el.remove(); reject(new Error('Không tải được thư viện PDF')); };
+                document.head.appendChild(el);
+            });
+        }
+        async function buildInvoicePdf() {
+            let stage;
+            try {
+                await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+                await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+                // Chụp bản sao khổ A4 thật, không bị ảnh hưởng bởi tỉ lệ thu nhỏ trên điện thoại
+                stage = document.createElement('div');
+                stage.className = 'pdf-stage';
+                stage.style.cssText = 'position:absolute;left:-10000px;top:0;width:210mm;';
+                const pages = ['invoice-page-1', 'invoice-page-2'].map(id => {
+                    const copy = $(id).cloneNode(true);
+                    copy.removeAttribute('id');
+                    copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+                    copy.style.cssText += 'margin:0;box-shadow:none;';
+                    stage.appendChild(copy);
+                    return copy;
+                });
+                document.body.appendChild(stage);
+                if (document.fonts) await document.fonts.ready;
+                const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+                for (let i = 0; i < pages.length; i++) {
+                    const canvas = await window.html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 1400 });
+                    const ratio = Math.min(210 / canvas.width, 297 / canvas.height);
+                    if (i) pdf.addPage();
+                    pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', (210 - canvas.width * ratio) / 2, 0, canvas.width * ratio, canvas.height * ratio);
+                }
+                return pdf.output('datauristring').split(',')[1];
+            } catch (e) {
+                console.warn(e);
+                return ''; // máy chủ sẽ tạo bản PDF đơn giản thay thế
+            } finally {
+                if (stage) stage.remove();
+            }
+        }
+
+        // ==================== ĐIỀU HƯỚNG ====================
+        function showView(name) {
+            currentView = name;
+            const invoice = name === 'invoice';
+            document.querySelector('.main-layout').classList.toggle('view-hidden', !invoice);
+            $('page-view').classList.toggle('view-hidden', invoice);
+            document.querySelectorAll('[data-invoice-only]').forEach(b => b.classList.toggle('view-hidden', !invoice));
+            document.querySelectorAll('#main-nav button').forEach(b => b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+            if (invoice) adjustPreviewScale();
+            else { renderView(); $('page-view').scrollTop = 0; refreshData(); }
+        }
+        let renderedView = '';
+        function renderView() {
+            if (currentView === 'invoice') return;
+            const box = $('view-body');
+            if (renderedView !== currentView) {
+                renderedView = currentView;
+                box.innerHTML = VIEWS[currentView].shell();
+                if (VIEWS[currentView].init) VIEWS[currentView].init();
+            }
+            VIEWS[currentView].update();
+        }
+        const val = id => $(id) ? $(id).value.trim() : '';
+        const field = (id, label, attrs = '') => `<div class="fld"><label for="${id}">${label}</label><input id="${id}" ${attrs}></div>`;
+        const select = (id, label, options, attrs = '') => `<div class="fld"><label for="${id}">${label}</label><select id="${id}" ${attrs}>${options.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
+        const opts = list => list.map(x => [x, x]);
+        const table = (heads, rows, empty = 'Chưa có dữ liệu') => `<div class="scroll"><table class="data"><thead><tr>${heads.map(h => `<th class="${h[1] || ''}">${h[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${heads.length}" class="muted">${db.loaded ? empty : 'Đang tải dữ liệu...'}</td></tr>`}</tbody></table></div>`;
+        const stats = list => `<div class="stats">${list.map(s => `<div class="card stat"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>`;
+        const statusTag = s => `<span class="tag ${/còn/i.test(s) ? 'ok' : /chờ|sửa|cọc/i.test(s) ? 'warn' : ''}">${esc(s)}</span>`;
+        const onFilter = () => document.querySelectorAll('#view-body .filters input, #view-body .filters select').forEach(el => el.addEventListener('input', () => VIEWS[currentView].update()));
+        const matchText = (q, ...parts) => !q || fold(parts.join(' ')).includes(fold(q));
+        const sum = (list, f) => list.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+        const inRange = (time, from, to) => { const d = String(time).slice(0, 10); return (!from || d >= from) && (!to || d <= to); };
+
+        async function submitAction(button, action, data, success) {
+            button.disabled = true;
+            try {
+                const r = await api(action, data);
+                if (!r.ok) throw new Error(r.message || r.error);
+                showToast(success);
+                await refreshData();
+                return true;
+            } catch (e) {
+                if (e.message !== 'auth') showToast(e.message, true);
+                return false;
+            } finally { button.disabled = false; }
+        }
+
+        const VIEWS = {
+            // ---------- TÌNH TRẠNG SẢN PHẨM APPLE ----------
+            apple: {
+                shell: () => `<div id="apple-stats"></div><div class="card"><h2>Tình trạng sản phẩm Apple</h2><div class="filters">
+                    ${field('ap-q', 'Tìm tên, IMEI, tình trạng', 'type="search"')}
+                    ${select('ap-cat', 'Dòng máy', [['', 'Tất cả'], ...opts(['iPhone', 'iPad', 'Apple Pencil', 'Mac', 'Apple Watch', 'AirPods'])])}
+                    ${select('ap-status', 'Trạng thái', [['stock', 'Đang trong kho'], ['', 'Tất cả'], ...opts(STATUSES)])}
+                    </div><div id="ap-table" style="margin-top:10px"></div></div>`,
+                init: onFilter,
+                update() {
+                    const all = db.stock.filter(isApple);
+                    const count = f => sum(all.filter(f), s => s.remaining || 1);
+                    $('apple-stats').innerHTML = stats([['Máy đang trong kho', sum(all, s => s.remaining)], ['Chờ kiểm tra', count(s => s.status === 'Chờ kiểm tra')], ['Đang sửa', count(s => s.status === 'Đang sửa')], ['Đã đặt cọc', count(s => s.status === 'Đã đặt cọc')]]);
+                    const st = val('ap-status');
+                    const list = all.filter(s => (!val('ap-cat') || category(s.name) === val('ap-cat')) && (st === 'stock' ? s.remaining > 0 : !st || s.status === st) && matchText(val('ap-q'), s.name, s.imei, s.condition, s.note));
+                    $('ap-table').innerHTML = table([['Sản phẩm'], ['IMEI / Seri'], ['Tình trạng'], ['Pin'], ['Trạng thái'], ['Giá bán', 'num'], ['']], list.map(s => `<tr>
+                        <td><b>${esc(s.name)}</b><div class="muted">${esc(s.note)}</div></td><td>${esc(s.imei)}</td><td>${esc(s.condition)}</td>
+                        <td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${statusTag(s.status)}</td><td class="num">${money(s.price)}</td>
+                        <td style="white-space:nowrap"><button class="btn sm ghost" data-edit="${esc(s.id)}">Sửa</button> ${s.remaining > 0 ? `<button class="btn sm" data-sell="${esc(s.id)}">Lên đơn</button>` : ''}</td></tr>`), 'Không có máy phù hợp');
+                }
+            },
+            // ---------- XUẤT MÁY / NHẬP MÁY ----------
+            moves: {
+                shell: () => `<div class="card"><h2>Xuất máy không qua hoá đơn</h2><div class="muted" style="margin-bottom:8px">Bán hàng thì lập ở mục Lập hoá đơn, kho tự trừ. Nhập máy mới ở mục Nhập kho.</div>
+                    <form id="out-form"><div class="form-grid">
+                    <div class="fld" style="grid-column:span 2"><label for="out-id">Máy / hàng trong kho</label><select id="out-id" required></select></div>
+                    ${field('out-qty', 'Số lượng', 'type="number" min="1" value="1" required')}
+                    ${select('out-reason', 'Lý do xuất', opts(['Trả nhà cung cấp', 'Chuyển chi nhánh', 'Gửi sửa (không trả về)', 'Mất / Hỏng', 'Khác']))}
+                    ${field('out-partner', 'Người / nơi nhận')}${field('out-staff', 'Nhân viên')}${field('out-note', 'Ghi chú')}
+                    <button class="btn" type="submit">Xuất máy</button></div></form></div>
+                    <div class="card"><h2>Lịch sử xuất máy / nhập máy</h2><div class="filters">
+                    ${field('mv-from', 'Từ ngày', 'type="date"')}${field('mv-to', 'Đến ngày', 'type="date"')}
+                    ${select('mv-type', 'Loại', [['', 'Tất cả'], ['NHẬP', 'Nhập kho'], ['THU CŨ', 'Thu cũ'], ['BÁN', 'Bán'], ['XUẤT', 'Xuất khác']])}
+                    ${field('mv-q', 'Tìm máy, IMEI, khách, số HĐ', 'type="search"')}</div><div id="mv-table" style="margin-top:10px"></div></div>
+                    <div class="card"><h2>Hoá đơn gần đây</h2><div id="mv-orders"></div></div>`,
+                init() {
+                    onFilter();
+                    let key = newKey();
+                    $('out-form').addEventListener('submit', async e => {
+                        e.preventDefault();
+                        const ok = await submitAction(e.submitter, 'stockOut', { key, id: val('out-id'), qty: Number(val('out-qty')), reason: val('out-reason'), partner: val('out-partner'), staff: val('out-staff'), note: val('out-note') }, 'Đã xuất máy khỏi kho');
+                        if (ok) { key = newKey(); e.target.reset(); }
+                    });
+                },
+                update() {
+                    const chosen = val('out-id');
+                    $('out-id').innerHTML = '<option value="">-- Chọn --</option>' + inStock().map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.imei ? ' · ' + esc(s.imei) : ''} (còn ${s.remaining})</option>`).join('');
+                    $('out-id').value = chosen;
+                    const list = db.ledger.filter(l => inRange(l.time, val('mv-from'), val('mv-to')) && (!val('mv-type') || l.type === val('mv-type')) && matchText(val('mv-q'), l.name, l.imei, l.partner, l.number)).reverse();
+                    $('mv-table').innerHTML = table([['Thời gian'], ['Loại'], ['Sản phẩm'], ['SL', 'num'], ['Khách / NCC'], ['Chứng từ'], ['Giá trị', 'num']], list.slice(0, 300).map(l => `<tr>
+                        <td style="white-space:nowrap">${esc(showDate(l.time))}</td><td><span class="tag ${l.type === 'BÁN' ? 'ok' : l.type === 'XUẤT' ? 'bad' : 'warn'}">${esc(l.type)}</span><div class="muted">${esc(l.reason)}</div></td>
+                        <td>${esc(l.name)}<div class="muted">${esc(l.imei)}</div></td><td class="num">${l.qty}</td><td>${esc(l.partner)}<div class="muted">${esc(l.staff)}</div></td><td>${esc(l.number)}</td>
+                        <td class="num">${money(l.type === 'BÁN' ? l.revenue : l.cost)}</td></tr>`));
+                    $('mv-orders').innerHTML = table([['Số HĐ'], ['Ngày'], ['Khách'], ['Khách trả', 'num'], ['PDF'], ['']], db.orders.slice(0, 30).map(o => `<tr>
+                        <td><b>${esc(o.number)}</b></td><td>${esc(showDate(o.datetime))}</td><td>${esc(o.customer)}</td><td class="num">${money(o.total)}</td>
+                        <td>${/^https:\/\//.test(o.pdf) ? `<a href="${esc(o.pdf)}" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700">Mở PDF</a>` : '-'}</td>
+                        <td>${o.state === 'Đã huỷ' ? '<span class="tag bad">Đã huỷ</span>' : o.managed ? `<button class="btn sm danger" data-cancel="${esc(o.number)}">Huỷ đơn</button>` : '<span class="muted">Đơn cũ</span>'}</td></tr>`));
+                }
+            },
+            // ---------- NHẬP KHO ----------
+            import: {
+                shell: () => `<div class="card"><h2>Nhập kho</h2><form id="in-form"><div class="form-grid">
+                    ${field('in-name', 'Tên sản phẩm *', 'list="dl-allnames" required placeholder="iPhone 15 Pro 128GB - Titan"')}
+                    ${field('in-condition', 'Tình trạng', 'placeholder="99%, zin all, fullbox"')}
+                    ${field('in-battery', 'Pin (%)', 'type="number" min="0" max="100"')}
+                    ${select('in-status', 'Trạng thái', opts(STATUSES.slice(0, 4)))}
+                    ${field('in-cost', 'Giá nhập / 1 cái (đ) *', 'type="number" min="0" step="1000" required')}
+                    ${field('in-price', 'Giá bán dự kiến (đ)', 'type="number" min="0" step="1000"')}
+                    ${field('in-supplier', 'Nguồn nhập / NCC')}${field('in-staff', 'Nhân viên nhập')}${field('in-note', 'Ghi chú')}
+                    <div class="fld" style="grid-column:1/-1"><label for="in-imei">IMEI / Seri (mỗi máy một dòng, bỏ trống nếu là phụ kiện)</label><textarea id="in-imei" rows="4"></textarea></div>
+                    ${field('in-qty', 'Số lượng (chỉ cho hàng không IMEI)', 'type="number" min="1" value="1"')}
+                    <button class="btn" type="submit">Nhập vào kho</button></div></form></div>
+                    <div class="card"><h2>Nhập gần đây</h2><div id="in-table"></div></div>`,
+                init() {
+                    let key = newKey();
+                    $('in-imei').addEventListener('input', () => { $('in-qty').disabled = !!val('in-imei'); });
+                    $('in-form').addEventListener('submit', async e => {
+                        e.preventDefault();
+                        const base = { name: val('in-name'), condition: val('in-condition'), battery: val('in-battery'), status: val('in-status'), cost: Number(val('in-cost')), price: val('in-price') === '' ? '' : Number(val('in-price')), supplier: val('in-supplier'), note: val('in-note') };
+                        const serials = val('in-imei').split(/\n+/).map(s => s.trim()).filter(Boolean);
+                        const entries = serials.length ? serials.map(imei => Object.assign({ imei, qty: 1 }, base)) : [Object.assign({ imei: '', qty: Number(val('in-qty')) || 1 }, base)];
+                        const ok = await submitAction(e.submitter, 'stockIn', { key, staff: val('in-staff'), entries }, `Đã nhập ${serials.length || entries[0].qty} sản phẩm vào kho`);
+                        if (ok) { key = newKey(); const staff = val('in-staff'); e.target.reset(); $('in-staff').value = staff; $('in-qty').disabled = false; }
+                    });
+                },
+                update() {
+                    $('in-table').innerHTML = table([['Thời gian'], ['Sản phẩm'], ['IMEI'], ['SL', 'num'], ['Tổng giá nhập', 'num'], ['Nguồn']], db.ledger.filter(l => l.type === 'NHẬP' || l.type === 'THU CŨ').reverse().slice(0, 30).map(l => `<tr>
+                        <td>${esc(showDate(l.time))}</td><td>${esc(l.name)}</td><td>${esc(l.imei)}</td><td class="num">${l.qty}</td><td class="num">${money(l.cost)}</td><td>${esc(l.partner)}</td></tr>`));
+                }
+            },
+            // ---------- TỒN KHO ----------
+            stock: {
+                shell: () => `<div id="st-stats"></div><div class="card"><h2>Tồn kho theo sản phẩm</h2><div class="filters">
+                    ${field('st-q', 'Tìm sản phẩm', 'type="search"')}
+                    ${select('st-cat', 'Nhóm', [['', 'Tất cả'], ...opts(['iPhone', 'iPad', 'Apple Pencil', 'Mac', 'Apple Watch', 'AirPods', 'Phụ kiện', 'Khác'])])}
+                    </div><div id="st-table" style="margin-top:10px"></div></div>`,
+                init: onFilter,
+                update() {
+                    const list = inStock().filter(s => (!val('st-cat') || category(s.name) === val('st-cat')) && matchText(val('st-q'), s.name, s.imei));
+                    const days = s => /^\d{4}/.test(s.dateIn) ? Math.max(0, Math.floor((new Date(todayISO()) - new Date(s.dateIn.slice(0, 10))) / 864e5)) : null;
+                    const groups = {};
+                    list.forEach(s => {
+                        const g = groups[fold(s.name)] || (groups[fold(s.name)] = { name: s.name, qty: 0, cost: 0, price: 0, missing: 0, days: null });
+                        g.qty += s.remaining;
+                        if (s.cost === '') g.missing += s.remaining; else g.cost += s.cost * s.remaining;
+                        g.price += (Number(s.price) || 0) * s.remaining;
+                        if (days(s) !== null) g.days = Math.max(g.days || 0, days(s));
+                    });
+                    const rows = Object.values(groups).sort((a, b) => b.qty - a.qty);
+                    const missing = sum(rows, g => g.missing);
+                    $('st-stats').innerHTML = stats([['Số lượng tồn', sum(rows, g => g.qty)], ['Vốn đang tồn', money(sum(rows, g => g.cost))], ['Giá bán dự kiến', money(sum(rows, g => g.price))], ['Tồn trên 60 ngày', sum(list.filter(s => days(s) > 60), s => s.remaining)]])
+                        + (missing ? `<div class="muted" style="margin-top:6px">${missing} sản phẩm chưa có giá nhập nên chưa tính vào vốn tồn.</div>` : '');
+                    $('st-table').innerHTML = table([['Sản phẩm'], ['Nhóm'], ['Tồn', 'num'], ['Vốn tồn', 'num'], ['Giá bán dự kiến', 'num'], ['Lâu nhất', 'num']], rows.map(g => `<tr>
+                        <td><b>${esc(g.name)}</b></td><td>${category(g.name)}</td><td class="num">${g.qty}</td><td class="num">${money(g.cost)}${g.missing ? ' *' : ''}</td><td class="num">${money(g.price)}</td>
+                        <td class="num">${g.days === null ? '-' : g.days + ' ngày'}</td></tr>`), 'Kho đang trống');
+                }
+            },
+            // ---------- LỢI NHUẬN ----------
+            profit: {
+                shell: () => `<div class="card"><h2>Lợi nhuận</h2><div class="filters">${field('pf-from', 'Từ ngày', `type="date" value="${todayISO().slice(0, 8)}01"`)}${field('pf-to', 'Đến ngày', `type="date" value="${todayISO()}"`)}</div></div>
+                    <div id="pf-stats"></div><div class="card"><h2>Lãi gộp theo ngày</h2><div id="pf-chart"></div></div>
+                    <div class="card"><h2>Theo sản phẩm</h2><div id="pf-products"></div></div><div class="card"><h2>Theo hoá đơn</h2><div id="pf-orders"></div></div>`,
+                init: onFilter,
+                update() {
+                    const range = db.ledger.filter(l => inRange(l.time, val('pf-from'), val('pf-to')));
+                    const sales = range.filter(l => l.type === 'BÁN');
+                    const known = sales.filter(l => l.cost !== ''), unknown = sales.filter(l => l.cost === '');
+                    const revenue = sum(known, l => l.revenue), cost = sum(known, l => l.cost), gross = revenue - cost;
+                    const loss = sum(range.filter(l => l.type === 'XUẤT' && l.reason === 'Mất / Hỏng'), l => l.cost);
+                    $('pf-stats').innerHTML = stats([['Doanh thu (có giá vốn)', money(revenue)], ['Giá vốn', money(cost)], ['Lãi gộp', money(gross)], ['Mất / hỏng', money(loss)], ['Lãi sau mất hỏng', money(gross - loss)]])
+                        + `<div class="muted" style="margin-top:6px">Chưa trừ chi phí vận hành (mặt bằng, lương, quảng cáo...).${unknown.length ? ` <b style="color:#b45309">${unknown.length} dòng bán chưa có giá vốn, doanh thu ${money(sum(unknown, l => l.revenue))}, không tính vào lãi.</b>` : ''}</div>`;
+                    const group = (list, keyOf) => { const m = {}; list.forEach(l => { const k = keyOf(l); const g = m[k] || (m[k] = { key: k, qty: 0, revenue: 0, cost: 0, partner: l.partner }); g.qty += l.qty; g.revenue += l.revenue; g.cost += Number(l.cost) || 0; }); return Object.values(m); };
+                    const byDay = group(known, l => l.time.slice(0, 10)).sort((a, b) => a.key.localeCompare(b.key));
+                    const peak = Math.max(1, ...byDay.map(d => Math.abs(d.revenue - d.cost)));
+                    $('pf-chart').innerHTML = byDay.length ? `<div class="bars">${byDay.map(d => { const p = d.revenue - d.cost; return `<div class="${p < 0 ? 'neg' : ''}" style="height:${Math.max(2, Math.abs(p) / peak * 100)}%" title="${showDate(d.key)}: ${money(p)}"></div>`; }).join('')}</div><div class="muted" style="display:flex;justify-content:space-between"><span>${showDate(byDay[0].key)}</span><span>Cao nhất: ${money(peak)}</span><span>${showDate(byDay[byDay.length - 1].key)}</span></div>` : '<div class="muted">Chưa có đơn bán trong khoảng này</div>';
+                    const profitRows = (list) => list.sort((a, b) => (b.revenue - b.cost) - (a.revenue - a.cost)).map(g => `<tr><td><b>${esc(g.key)}</b></td><td class="num">${g.qty}</td><td class="num">${money(g.revenue)}</td><td class="num">${money(g.cost)}</td><td class="num" style="font-weight:700;color:${g.revenue < g.cost ? '#be123c' : '#047857'}">${money(g.revenue - g.cost)}</td></tr>`);
+                    const heads = label => [[label], ['SL', 'num'], ['Doanh thu', 'num'], ['Giá vốn', 'num'], ['Lãi', 'num']];
+                    $('pf-products').innerHTML = table(heads('Sản phẩm'), profitRows(group(known, l => l.name)));
+                    $('pf-orders').innerHTML = table(heads('Số hoá đơn'), profitRows(group(known, l => l.number)));
+                }
+            }
+        };
+
+        // ==================== SỬA TÌNH TRẠNG MÁY ====================
+        function openEdit(id) {
+            const s = db.stock.find(x => x.id === id);
+            if (!s) return;
+            $('edit-modal').dataset.id = id;
+            const statuses = [...new Set([...STATUSES.slice(0, 4), s.status])];
+            $('edit-body').innerHTML = `<b style="color:#0b2259">${esc(s.name)}</b><div class="muted">${esc(s.imei)}</div>
+                ${field('ed-condition', 'Tình trạng', `value="${esc(s.condition)}"`)}${field('ed-battery', 'Pin (%)', `value="${esc(s.battery)}"`)}
+                ${s.remaining > 0 ? select('ed-status', 'Trạng thái', opts(statuses)) : ''}
+                ${field('ed-cost', 'Giá nhập (đ)', `type="number" min="0" value="${esc(s.cost)}"`)}${field('ed-price', 'Giá bán dự kiến (đ)', `type="number" min="0" value="${esc(s.price)}"`)}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
+            if ($('ed-status')) $('ed-status').value = s.status;
+            $('edit-modal').style.display = 'flex';
+        }
+        async function saveEdit(event) {
+            event.preventDefault();
+            const num = id => val(id) === '' ? '' : Number(val(id));
+            const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), cost: num('ed-cost'), price: num('ed-price') };
+            if ($('ed-status')) fields.status = val('ed-status');
+            if (await submitAction(event.submitter, 'update', { id: $('edit-modal').dataset.id, fields }, 'Đã cập nhật')) $('edit-modal').style.display = 'none';
+        }
+        async function cancelInvoice(button) {
+            const number = button.dataset.cancel;
+            if (!confirm(`Huỷ đơn ${number}? Máy đã bán sẽ được hoàn về kho.`)) return;
+            if (await submitAction(button, 'cancel', { number }, 'Đã huỷ đơn và hoàn kho')) lastExport = '';
+        }
+        document.addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.dataset.view) showView(b.dataset.view);
+            else if (b.dataset.edit) openEdit(b.dataset.edit);
+            else if (b.dataset.sell) sellDevice(b.dataset.sell);
+            else if (b.dataset.cancel) cancelInvoice(b);
+        });
+        function resetData() {
+            db = { stock: [], ledger: [], orders: [], loaded: false };
+            renderedView = ''; $('view-body').innerHTML = ''; $('edit-modal').style.display = 'none';
+            fillDatalists(); showView('invoice');
+        }
+        window.addEventListener('DOMContentLoaded', () => {
+            setupPickers();
+            if (!document.body.classList.contains('locked')) refreshData();
         });
     </script>
 </body>
