@@ -1879,8 +1879,23 @@
                     const count = f => sum(all.filter(f), s => s.remaining || 1);
                     $('apple-stats').innerHTML = stats([['Máy đang trong kho', sum(all, s => s.remaining)], ['Chờ kiểm tra', count(s => s.status === 'Chờ kiểm tra')], ['Đang sửa', count(s => s.status === 'Đang sửa')], ['Đã đặt cọc', count(s => s.status === 'Đã đặt cọc')]]);
                     const st = val('ap-status');
-                    const list = all.filter(s => (!val('ap-cat') || category(s.name) === val('ap-cat')) && (st === 'stock' ? s.remaining > 0 : !st || s.status === st) && matchText(val('ap-q'), s.name, s.imei, s.condition, s.note))
-                        .sort((a, b) => { const x = String(a.dateIn).slice(0, 10), y = String(b.dateIn).slice(0, 10); if (!x || !y) return !x - !y; return val('ap-sort') === 'asc' ? x.localeCompare(y) : y.localeCompare(x); });
+                    const filtered = all.filter(s => (!val('ap-cat') || category(s.name) === val('ap-cat')) && (st === 'stock' ? s.remaining > 0 : !st || s.status === st) && matchText(val('ap-q'), s.name, s.imei, s.condition, s.note));
+                    // So sánh ngày nhập (ngày trống xếp cuối), theo chiều đang chọn
+                    const byDate = (a, b) => { const x = String(a.dateIn).slice(0, 10), y = String(b.dateIn).slice(0, 10); if (!x || !y) return !x - !y; return val('ap-sort') === 'asc' ? x.localeCompare(y) : y.localeCompare(x); };
+                    let list;
+                    if (val('ap-q')) {
+                        // Có tìm kiếm cụ thể: xếp phẳng theo ngày nhập (mặc định gần nhất trước)
+                        list = filtered.slice().sort(byDate);
+                    } else {
+                        // Không tìm kiếm: gom theo dòng sản phẩm (không phân biệt màu), nhóm giữ thứ tự xuất hiện trong kho, trong nhóm xếp theo ngày nhập
+                        const order = [], buckets = {};
+                        filtered.forEach(s => {
+                            const k = fold(splitName(s.name)[0]);
+                            if (!buckets[k]) { buckets[k] = []; order.push(k); }
+                            buckets[k].push(s);
+                        });
+                        list = order.reduce((acc, k) => acc.concat(buckets[k].sort(byDate)), []);
+                    }
                     const total = { n: sum(list, s => s.remaining || 1), price: sum(list, s => (Number(s.price) || 0) * (s.remaining || 1)) };
                     const groups = {};
                     list.forEach(s => {
@@ -2051,19 +2066,30 @@
             if (!s) return;
             $('edit-modal').dataset.id = id;
             const statuses = [...new Set([...STATUSES.slice(0, 4), s.status])];
-            $('edit-body').innerHTML = `<b style="color:#0b2259">${esc(s.name)}</b><div class="muted">${esc(s.imei)}</div>
+            const [name, color] = splitName(s.name);
+            const date = /^\d{4}-\d\d-\d\d/.test(s.dateIn) ? String(s.dateIn).slice(0, 10) : '';
+            const modal = $('edit-modal');
+            modal.dataset.name = s.name; modal.dataset.date = date;
+            $('edit-body').innerHTML = `<b style="color:#0b2259">Sửa thông tin máy</b>
+                ${field('ed-name', 'Tên sản phẩm', `value="${esc(name)}"`)}${field('ed-color', 'Màu sắc', `value="${esc(color)}"`)}
+                ${field('ed-imei', 'IMEI / Seri', `value="${esc(s.imei)}"`)}
                 ${field('ed-condition', 'Tình trạng', `value="${esc(s.condition)}"`)}${field('ed-battery', 'Pin (%)', `value="${esc(s.battery)}"`)}
+                ${field('ed-date', 'Ngày nhập', `type="date" value="${esc(date)}"`)}
                 ${s.remaining > 0 ? select('ed-status', 'Trạng thái', opts(statuses)) : ''}
                 ${field('ed-cost', 'Giá nhập (đ)', `type="number" min="0" value="${esc(s.cost)}"`)}${field('ed-price', 'Giá bán dự kiến (đ)', `type="number" min="0" value="${esc(s.price)}"`)}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
             if ($('ed-status')) $('ed-status').value = s.status;
-            $('edit-modal').style.display = 'flex';
+            modal.style.display = 'flex';
         }
         async function saveEdit(event) {
             event.preventDefault();
+            const modal = $('edit-modal');
             const num = id => val(id) === '' ? '' : Number(val(id));
-            const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), cost: num('ed-cost'), price: num('ed-price') };
+            if (!val('ed-name')) return showToast('Tên sản phẩm không được để trống', true);
+            const fields = { name: val('ed-name') + (val('ed-color') ? ' - ' + val('ed-color') : ''), imei: val('ed-imei'), condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), cost: num('ed-cost'), price: num('ed-price') };
+            // Chỉ gửi ngày nhập khi có sửa, để không làm mất giờ nhập cũ
+            if (val('ed-date') && val('ed-date') !== modal.dataset.date) fields.dateIn = val('ed-date');
             if ($('ed-status')) fields.status = val('ed-status');
-            if (await submitAction(event.submitter, 'update', { id: $('edit-modal').dataset.id, fields }, 'Đã cập nhật')) $('edit-modal').style.display = 'none';
+            if (await submitAction(event.submitter, 'update', { id: modal.dataset.id, fields }, 'Đã cập nhật')) modal.style.display = 'none';
         }
         async function cancelInvoice(button) {
             const number = button.dataset.cancel;
