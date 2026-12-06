@@ -252,7 +252,7 @@
     <nav id="main-nav" class="no-print">
         <button type="button" data-view="invoice" aria-current="page"><i class="fa-solid fa-file-invoice"></i> Lập hoá đơn</button>
         <button type="button" data-view="apple"><i class="fa-brands fa-apple"></i> Tình trạng SP Apple</button>
-        <button type="button" data-view="moves"><i class="fa-solid fa-right-left"></i> Xuất / Nhập máy</button>
+        <button type="button" data-view="sold"><i class="fa-solid fa-receipt"></i> Đã bán</button>
         <button type="button" data-view="import"><i class="fa-solid fa-box-open"></i> Nhập kho</button>
         <button type="button" data-view="stock"><i class="fa-solid fa-warehouse"></i> Tồn kho</button>
         <button type="button" data-view="profit"><i class="fa-solid fa-chart-column"></i> Lợi nhuận</button>
@@ -290,7 +290,7 @@
     </main>
     <div id="edit-modal" class="no-print"><form onsubmit="saveEdit(event)"><div id="edit-body" style="display:flex;flex-direction:column;gap:10px"></div>
         <div style="display:flex;gap:8px"><button class="btn" type="submit" style="flex:1">Lưu</button><button class="btn ghost" type="button" style="flex:1" onclick="document.getElementById('edit-modal').style.display='none'">Đóng</button></div></form></div>
-    <datalist id="dl-imei"></datalist><datalist id="dl-names"></datalist><datalist id="dl-allnames"></datalist>
+    <datalist id="dl-imei"></datalist><datalist id="dl-names"></datalist><datalist id="dl-allnames"></datalist><datalist id="dl-cond"></datalist><datalist id="dl-pen"><option value="Body"><option value="Full box"></datalist>
 
     <!-- Bố cục chính 2 cột -->
     <div class="main-layout flex-1 flex flex-col lg:flex-row overflow-hidden">
@@ -1681,7 +1681,7 @@
         function category(name) {
             const n = fold(name);
             if (/^(op|cuong luc|kinh|sac|cu sac|cap|day|bao da|phu kien|adapter)\b/.test(n)) return 'Phụ kiện';
-            if (/pencil|apple pen\b/.test(n)) return 'Apple Pencil';
+            if (/pencil|(^|\s)pen(\s|$)/.test(n)) return 'Apple Pencil';
             if (/iphone/.test(n)) return 'iPhone';
             if (/ipad/.test(n)) return 'iPad';
             if (/macbook|imac|mac mini|mac studio/.test(n)) return 'Mac';
@@ -1880,26 +1880,25 @@
                         <td style="white-space:nowrap"><button class="btn sm ghost" data-edit="${esc(s.id)}">Sửa</button> ${s.remaining > 0 ? `<button class="btn sm" data-sell="${esc(s.id)}">Lên đơn</button>` : ''}</td></tr>`), 'Không có máy phù hợp');
                 }
             },
-            // ---------- XUẤT MÁY / NHẬP MÁY ----------
-            moves: {
-                shell: () => `<div class="card"><h2>Xuất máy không qua hoá đơn</h2><div class="muted" style="margin-bottom:8px">Bán hàng thì lập ở mục Lập hoá đơn, kho tự trừ. Nhập máy mới ở mục Nhập kho.</div>
-                    <form id="out-form"><div class="form-grid">
+            // ---------- ĐÃ BÁN ----------
+            sold: {
+                shell: () => `<div id="sd-stats"></div><div class="card"><h2>Máy đã bán</h2><div class="filters">
+                    ${field('sd-from', 'Từ ngày bán', 'type="date"')}${field('sd-to', 'Đến ngày bán', 'type="date"')}
+                    ${field('sd-q', 'Tìm máy, IMEI, khách, số HĐ', 'type="search"')}</div><div id="sd-table" style="margin-top:10px"></div></div>
+                    <div class="card"><h2>Hoá đơn gần đây</h2><div id="sd-orders"></div></div>
+                    <details class="card"><summary style="cursor:pointer;font-weight:800;color:#0b2259">XUẤT KHO KHÔNG BÁN (trả NCC, hỏng, mất...)</summary>
+                    <form id="out-form" style="margin-top:10px"><div class="form-grid">
                     <div class="fld" style="grid-column:span 2"><label for="out-id">Máy / hàng trong kho</label><select id="out-id" required></select></div>
                     ${field('out-qty', 'Số lượng', 'type="number" min="1" value="1" required')}
                     ${select('out-reason', 'Lý do xuất', opts(['Trả nhà cung cấp', 'Chuyển chi nhánh', 'Gửi sửa (không trả về)', 'Mất / Hỏng', 'Khác']))}
                     ${field('out-partner', 'Người / nơi nhận')}${field('out-staff', 'Nhân viên')}${field('out-note', 'Ghi chú')}
-                    <button class="btn" type="submit">Xuất máy</button></div></form></div>
-                    <div class="card"><h2>Lịch sử xuất máy / nhập máy</h2><div class="filters">
-                    ${field('mv-from', 'Từ ngày', 'type="date"')}${field('mv-to', 'Đến ngày', 'type="date"')}
-                    ${select('mv-type', 'Loại', [['', 'Tất cả'], ['NHẬP', 'Nhập kho'], ['THU CŨ', 'Thu cũ'], ['BÁN', 'Bán'], ['XUẤT', 'Xuất khác']])}
-                    ${field('mv-q', 'Tìm máy, IMEI, khách, số HĐ', 'type="search"')}</div><div id="mv-table" style="margin-top:10px"></div></div>
-                    <div class="card"><h2>Hoá đơn gần đây</h2><div id="mv-orders"></div></div>`,
+                    <button class="btn" type="submit">Xuất khỏi kho</button></div></form></details>`,
                 init() {
                     onFilter();
                     let key = newKey();
                     $('out-form').addEventListener('submit', async e => {
                         e.preventDefault();
-                        const ok = await submitAction(e.submitter, 'stockOut', { key, id: val('out-id'), qty: Number(val('out-qty')), reason: val('out-reason'), partner: val('out-partner'), staff: val('out-staff'), note: val('out-note') }, 'Đã xuất máy khỏi kho');
+                        const ok = await submitAction(e.submitter, 'stockOut', { key, id: val('out-id'), qty: Number(val('out-qty')), reason: val('out-reason'), partner: val('out-partner'), staff: val('out-staff'), note: val('out-note') }, 'Đã xuất khỏi kho');
                         if (ok) { key = newKey(); e.target.reset(); }
                     });
                 },
@@ -1907,37 +1906,62 @@
                     const chosen = val('out-id');
                     $('out-id').innerHTML = '<option value="">-- Chọn --</option>' + inStock().map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.imei ? ' · ' + esc(s.imei) : ''} (còn ${s.remaining})</option>`).join('');
                     $('out-id').value = chosen;
-                    const list = db.ledger.filter(l => inRange(l.time, val('mv-from'), val('mv-to')) && (!val('mv-type') || l.type === val('mv-type')) && matchText(val('mv-q'), l.name, l.imei, l.partner, l.number)).reverse();
-                    $('mv-table').innerHTML = table([['Thời gian'], ['Loại'], ['Sản phẩm'], ['SL', 'num'], ['Khách / NCC'], ['Chứng từ'], ['Giá trị', 'num']], list.slice(0, 300).map(l => `<tr>
-                        <td style="white-space:nowrap">${esc(showDate(l.time))}</td><td><span class="tag ${l.type === 'BÁN' ? 'ok' : l.type === 'XUẤT' ? 'bad' : 'warn'}">${esc(l.type)}</span><div class="muted">${esc(l.reason)}</div></td>
-                        <td>${esc(l.name)}<div class="muted">${esc(l.imei)}</div></td><td class="num">${l.qty}</td><td>${esc(l.partner)}<div class="muted">${esc(l.staff)}</div></td><td>${esc(l.number)}</td>
-                        <td class="num">${money(l.type === 'BÁN' ? l.revenue : l.cost)}</td></tr>`));
-                    $('mv-orders').innerHTML = table([['Số HĐ'], ['Ngày'], ['Khách'], ['Khách trả', 'num'], ['PDF'], ['']], db.orders.slice(0, 30).map(o => `<tr>
+                    const sales = {};
+                    db.ledger.filter(l => l.type === 'BÁN' && l.stockId).forEach(l => { sales[l.stockId] = l; });
+                    const rows = db.stock.filter(s => s.remaining === 0 && /bán|xuất/i.test(s.status)).map(s => {
+                        const l = sales[s.id];
+                        return { s, date: (l ? l.time : s.dateOut || '').slice(0, 10), price: l ? l.revenue : s.price, number: l ? l.number : '', partner: l ? l.partner : '' };
+                    }).filter(r => (!val('sd-from') && !val('sd-to')) || (r.date && inRange(r.date, val('sd-from'), val('sd-to'))))
+                      .filter(r => matchText(val('sd-q'), r.s.name, r.s.imei, r.partner, r.number))
+                      .sort((a, b) => b.date.localeCompare(a.date));
+                    const known = rows.filter(r => r.s.cost !== '' && r.price !== '');
+                    $('sd-stats').innerHTML = stats([['Số máy đã bán', sum(rows, r => r.s.qtyIn)], ['Doanh thu', money(sum(rows, r => r.price))], ['Lãi (máy có giá nhập)', money(sum(known, r => r.price - r.s.cost))]]);
+                    $('sd-table').innerHTML = table([['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map(r => `<tr>
+                        <td><b>${esc(r.s.name)}</b></td><td>${esc(r.s.imei)}</td><td>${esc(r.s.condition)}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
+                        <td>${esc(r.partner)}<div class="muted">${esc(r.number)}</div></td><td class="num">${money(r.price)}</td></tr>`), 'Chưa có máy nào đã bán');
+                    $('sd-orders').innerHTML = table([['Số HĐ'], ['Ngày'], ['Khách'], ['Khách trả', 'num'], ['PDF'], ['']], db.orders.slice(0, 30).map(o => `<tr>
                         <td><b>${esc(o.number)}</b></td><td>${esc(showDate(o.datetime))}</td><td>${esc(o.customer)}</td><td class="num">${money(o.total)}</td>
                         <td>${/^https:\/\//.test(o.pdf) ? `<a href="${esc(o.pdf)}" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700">Mở PDF</a>` : '-'}</td>
-                        <td>${o.state === 'Đã huỷ' ? '<span class="tag bad">Đã huỷ</span>' : o.managed ? `<button class="btn sm danger" data-cancel="${esc(o.number)}">Huỷ đơn</button>` : '<span class="muted">Đơn cũ</span>'}</td></tr>`));
+                        <td>${o.state === 'Đã huỷ' ? '<span class="tag bad">Đã huỷ</span>' : o.managed ? `<button class="btn sm danger" data-cancel="${esc(o.number)}">Huỷ đơn</button>` : '<span class="muted">Đơn cũ</span>'}</td></tr>`), 'Chưa có hoá đơn');
                 }
             },
-            // ---------- NHẬP KHO ----------
+            // ---------- NHẬP KHO (gồm cả lịch sử nhập) ----------
             import: {
                 shell: () => `<div class="card"><h2>Nhập kho</h2><form id="in-form"><div class="form-grid">
                     ${field('in-name', 'Tên sản phẩm *', 'list="dl-allnames" required placeholder="iPhone 15 Pro 128GB - Titan"')}
-                    ${field('in-condition', 'Tình trạng', 'placeholder="99%, zin all, fullbox"')}
+                    ${field('in-condition', 'Tình trạng', 'list="dl-cond" placeholder="Zin all, xước nhẹ viền, ios 18"')}
                     ${field('in-battery', 'Pin (%)', 'type="number" min="0" max="100"')}
                     ${select('in-status', 'Trạng thái', opts(STATUSES.slice(0, 4)))}
                     ${field('in-cost', 'Giá nhập / 1 cái (đ) *', 'type="number" min="0" step="1000" required')}
                     ${field('in-price', 'Giá bán dự kiến (đ)', 'type="number" min="0" step="1000"')}
-                    ${field('in-supplier', 'Nguồn nhập / NCC')}${field('in-staff', 'Nhân viên nhập')}${field('in-note', 'Ghi chú')}
-                    <div class="fld" style="grid-column:1/-1"><label for="in-imei">IMEI / Seri (mỗi máy một dòng, bỏ trống nếu là phụ kiện)</label><textarea id="in-imei" rows="4"></textarea></div>
+                    ${field('in-supplier', 'Nguồn nhập / NCC')}${field('in-staff', 'Nhân viên nhập')}
+                    <div class="fld" id="in-imei-wrap" style="grid-column:1/-1"><label for="in-imei">IMEI / Seri (mỗi máy một dòng, bỏ trống nếu là phụ kiện)</label><textarea id="in-imei" rows="3"></textarea></div>
                     ${field('in-qty', 'Số lượng (chỉ cho hàng không IMEI)', 'type="number" min="1" value="1"')}
                     <button class="btn" type="submit">Nhập vào kho</button></div></form></div>
-                    <div class="card"><h2>Nhập gần đây</h2><div id="in-table"></div></div>`,
+                    <div class="card"><h2>Danh sách đã nhập</h2><div class="filters">${field('in-q', 'Tìm tên, IMEI, tình trạng', 'type="search"')}</div><div id="in-table" style="margin-top:10px"></div></div>`,
                 init() {
+                    onFilter();
                     let key = newKey();
+                    const syncPencil = () => {
+                        const pen = category(val('in-name')) === 'Apple Pencil';
+                        ['in-imei', 'in-battery'].forEach(id => { $(id).closest('.fld').style.display = pen ? 'none' : ''; });
+                        $('in-condition').setAttribute('list', pen ? 'dl-pen' : '');
+                        $('in-condition').placeholder = pen ? 'Body hoặc Full box' : 'Zin all, xước nhẹ viền, ios 18';
+                        if (pen) { $('in-imei').value = ''; $('in-qty').disabled = false; }
+                    };
+                    $('in-name').addEventListener('input', syncPencil);
+                    // Apple Pencil: không cần IMEI, chỉ chọn Body hoặc Full box
+                    $('in-name').addEventListener('input', () => {
+                        const pen = /pencil|apple pen\b/i.test($('in-name').value);
+                        $('in-imei-wrap').style.display = pen ? 'none' : '';
+                        if (pen) $('in-imei').value = '';
+                        $('dl-cond').innerHTML = (pen ? ['Body', 'Full box'] : ['Zin all', 'Mới 100%, nguyên seal', 'Fullbox']).map(c => `<option value="${c}"></option>`).join('');
+                        $('in-qty').disabled = false;
+                    });
                     $('in-imei').addEventListener('input', () => { $('in-qty').disabled = !!val('in-imei'); });
                     $('in-form').addEventListener('submit', async e => {
                         e.preventDefault();
-                        const base = { name: val('in-name'), condition: val('in-condition'), battery: val('in-battery'), status: val('in-status'), cost: Number(val('in-cost')), price: val('in-price') === '' ? '' : Number(val('in-price')), supplier: val('in-supplier'), note: val('in-note') };
+                        const base = { name: val('in-name'), condition: val('in-condition'), battery: val('in-battery'), status: val('in-status'), cost: Number(val('in-cost')), price: val('in-price') === '' ? '' : Number(val('in-price')), supplier: val('in-supplier'), note: '' };
                         const serials = val('in-imei').split(/\n+/).map(s => s.trim()).filter(Boolean);
                         const entries = serials.length ? serials.map(imei => Object.assign({ imei, qty: 1 }, base)) : [Object.assign({ imei: '', qty: Number(val('in-qty')) || 1 }, base)];
                         const ok = await submitAction(e.submitter, 'stockIn', { key, staff: val('in-staff'), entries }, `Đã nhập ${serials.length || entries[0].qty} sản phẩm vào kho`);
@@ -1945,8 +1969,10 @@
                     });
                 },
                 update() {
-                    $('in-table').innerHTML = table([['Thời gian'], ['Sản phẩm'], ['IMEI'], ['SL', 'num'], ['Tổng giá nhập', 'num'], ['Nguồn']], db.ledger.filter(l => l.type === 'NHẬP' || l.type === 'THU CŨ').reverse().slice(0, 30).map(l => `<tr>
-                        <td>${esc(showDate(l.time))}</td><td>${esc(l.name)}</td><td>${esc(l.imei)}</td><td class="num">${l.qty}</td><td class="num">${money(l.cost)}</td><td>${esc(l.partner)}</td></tr>`));
+                    const list = db.stock.filter(s => matchText(val('in-q'), s.name, s.imei, s.condition)).slice().sort((a, b) => String(b.dateIn).localeCompare(String(a.dateIn)));
+                    $('in-table').innerHTML = table([['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái']], list.slice(0, 200).map(s => `<tr>
+                        <td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${esc(s.condition)}</td>
+                        <td class="num">${s.qtyIn}</td><td class="num">${money(s.cost)}</td><td>${statusTag(s.remaining > 0 ? s.status : 'Đã bán')}</td></tr>`), 'Kho đang trống');
                 }
             },
             // ---------- TỒN KHO ----------
@@ -2040,6 +2066,9 @@
             renderedView = ''; $('view-body').innerHTML = ''; $('edit-modal').style.display = 'none';
             fillDatalists(); showView('invoice');
         }
+        // Tự cập nhật khi bạn sửa tay trong Google Sheet: mỗi 60 giây và khi quay lại tab
+        setInterval(() => { if (!document.hidden && !document.body.classList.contains('locked') && getToken()) refreshData(); }, 60000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.body.classList.contains('locked') && getToken()) refreshData(); });
         window.addEventListener('DOMContentLoaded', () => {
             setupPickers();
             if (!document.body.classList.contains('locked')) refreshData();
