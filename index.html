@@ -1940,13 +1940,14 @@
             // ---------- NHẬP KHO (gồm cả lịch sử nhập) ----------
             import: {
                 shell: () => `<div class="card"><h2>Nhập kho</h2><form id="in-form"><div class="form-grid">
-                    ${field('in-name', 'Tên sản phẩm *', 'list="dl-allnames" required placeholder="iPhone 15 Pro 128GB - Titan"')}
-                    ${field('in-condition', 'Tình trạng', 'list="dl-cond" placeholder="Zin all, xước nhẹ viền, ios 18"')}
+                    ${field('in-name', 'Tên sản phẩm *', 'autocomplete="off" required placeholder="iPhone 18 Pro Max 256GB"')}
+                    ${field('in-color', 'Màu sắc', 'autocomplete="off" placeholder="Băng Thanh"')}
+                    ${field('in-condition', 'Tình trạng', 'autocomplete="off" placeholder="Zin all, xước nhẹ viền, ios 18"')}
                     ${field('in-battery', 'Pin (%)', 'type="number" min="0" max="100"')}
                     ${select('in-status', 'Trạng thái', opts(STATUSES.slice(0, 4)))}
                     ${field('in-cost', 'Giá nhập / 1 cái (đ) *', 'type="number" min="0" step="1000" required')}
                     ${field('in-price', 'Giá bán dự kiến (đ)', 'type="number" min="0" step="1000"')}
-                    ${field('in-supplier', 'Nguồn nhập / NCC')}${field('in-staff', 'Nhân viên nhập')}
+                    ${field('in-staff', 'Nhân viên nhập')}
                     <div class="fld" id="in-imei-wrap" style="grid-column:1/-1"><label for="in-imei">IMEI / Seri (mỗi máy một dòng, bỏ trống nếu là phụ kiện)</label><textarea id="in-imei" rows="3"></textarea></div>
                     ${field('in-qty', 'Số lượng (chỉ cho hàng không IMEI)', 'type="number" min="1" value="1"')}
                     <button class="btn" type="submit">Nhập vào kho</button></div></form></div>
@@ -1967,13 +1968,13 @@
                         const pen = /pencil|apple pen\b/i.test($('in-name').value);
                         $('in-imei-wrap').style.display = pen ? 'none' : '';
                         if (pen) $('in-imei').value = '';
-                        $('dl-cond').innerHTML = (pen ? ['Body', 'Full box'] : ['Zin all', 'Mới 100%, nguyên seal', 'Fullbox']).map(c => `<option value="${c}"></option>`).join('');
+                        $('in-condition').placeholder = pen ? 'Body hoặc Full box' : 'Zin all, xước nhẹ viền, ios 18';
                         $('in-qty').disabled = false;
                     });
                     $('in-imei').addEventListener('input', () => { $('in-qty').disabled = !!val('in-imei'); });
                     $('in-form').addEventListener('submit', async e => {
                         e.preventDefault();
-                        const base = { name: val('in-name'), condition: val('in-condition'), battery: val('in-battery'), status: val('in-status'), cost: Number(val('in-cost')), price: val('in-price') === '' ? '' : Number(val('in-price')), supplier: val('in-supplier'), note: '' };
+                        const base = { name: val('in-name') + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: val('in-status'), cost: Number(val('in-cost')), price: val('in-price') === '' ? '' : Number(val('in-price')), supplier: '', note: '' };
                         const serials = val('in-imei').split(/\n+/).map(s => s.trim()).filter(Boolean);
                         const entries = serials.length ? serials.map(imei => Object.assign({ imei, qty: 1 }, base)) : [Object.assign({ imei: '', qty: Number(val('in-qty')) || 1 }, base)];
                         const ok = await submitAction(e.submitter, 'stockIn', { key, staff: val('in-staff'), entries }, `Đã nhập ${serials.length || entries[0].qty} sản phẩm vào kho`);
