@@ -1901,7 +1901,38 @@
                     $('apple-stats').innerHTML = stats([['Sản phẩm đang trong kho', sum(all, s => s.remaining)], ['Chờ kiểm tra', count(s => s.status === 'Chờ kiểm tra')], ['Đang sửa', count(s => s.status === 'Đang sửa')], ['Đã đặt cọc', count(s => s.status === 'Đã đặt cọc')]]);
                     const st = val('ap-status');
                     const list = all.filter(s => (!val('ap-cat') || category(s.name) === val('ap-cat')) && (st === 'stock' ? s.remaining > 0 : !st || s.status === st) && matchText(val('ap-q'), s.name, s.imei, s.condition, s.note))
-                        .sort((a, b) => { const x = String(a.dateIn).slice(0, 10), y = String(b.dateIn).slice(0, 10); if (!x || !y) return !x - !y; return val('ap-sort') === 'asc' ? x.localeCompare(y) : y.localeCompare(x); });
+                        .sort((a, b) => {
+                            const model = s => s.name.replace(/\s*-\s*[^-]*$/, '').replace(/\s+/g, ' ').trim();
+                            // Khoá sắp xếp: [nhóm, thế hệ, biến thể, dung lượng]
+                            const CATS = ['iPhone', 'iPad', 'Apple Pencil', 'Mac', 'Apple Watch', 'AirPods'];
+                            const order = s => {
+                                const n = fold(model(s)), c = category(s.name);
+                                const cap = (n.match(/(\d+)\s*(tb|gb)/) || []).slice(1);
+                                const gb = cap.length ? Number(cap[0]) * (cap[1] === 'tb' ? 1024 : 1) : 0;
+                                let gen = 99, variant = 0;
+                                if (c === 'iPhone') {
+                                    const num = n.match(/iphone\s*(\d+)/);
+                                    if (num) {
+                                        gen = Number(num[1]);
+                                        variant = /pro\s*max/.test(n) ? 4 : /pro/.test(n) ? 3 : /plus/.test(n) ? 2 : /mini/.test(n) ? 1 : 0;
+                                    } else if (/iphone\s*x/.test(n)) {
+                                        gen = 10; // X / XR / XS / XS Max: máy cổ nhất, lên đầu
+                                        variant = /xs\s*max|xsm/.test(n) ? 3 : /xs/.test(n) ? 2 : /xr/.test(n) ? 1 : 0;
+                                    } else if (/iphone\s*se/.test(n)) gen = 8;
+                                } else if (c === 'iPad') {
+                                    // Thứ tự: iPad thường (Gen) -> mini -> Air -> Pro; trong nhóm Gen thì Gen 11 lên đầu
+                                    gen = /mini/.test(n) ? 1 : /air/.test(n) ? 2 : /pro/.test(n) ? 3 : 0;
+                                    if (gen === 0) variant = (/gen\w*\s*\.?\s*11\b/.test(n) || /ipad\s*11\b/.test(n)) ? 0 : 1;
+                                    return [CATS.indexOf(c), gen, variant, 0]; // cùng nhóm thì so theo tên (đời máy, dung lượng)
+                                }
+                                return [CATS.indexOf(c), gen, variant, gb];
+                            };
+                            const ka = order(a), kb = order(b);
+                            for (let i = 0; i < 4; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+                            const g = model(a).localeCompare(model(b), 'vi', { numeric: true, sensitivity: 'base' });
+                            if (g) return g;
+                            const x = String(a.dateIn).slice(0, 10), y = String(b.dateIn).slice(0, 10); if (!x || !y) return !x - !y; return val('ap-sort') === 'asc' ? x.localeCompare(y) : y.localeCompare(x);
+                        });
                     const total = { n: sum(list, s => s.remaining || 1), price: sum(list, s => (Number(s.price) || 0) * (s.remaining || 1)) };
                     const groups = {};
                     list.forEach(s => {
@@ -1955,8 +1986,8 @@
                       .sort((a, b) => b.date.localeCompare(a.date));
                     const known = rows.filter(r => r.s.cost !== '' && r.price !== '');
                     $('sd-stats').innerHTML = stats([['Số máy đã bán', sum(rows, r => r.s.qtyIn)], ['Doanh thu', money(sum(rows, r => r.price))], ['Lãi (máy có giá nhập)', money(sum(known, r => r.price - r.s.cost)), 'admin-only']]);
-                    $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['Pin'], ['Ngày nhập'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
-                        <td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td><td>${esc(r.s.imei)}</td><td>${esc(condText(r.s))}</td><td>${r.s.battery ? esc(String(r.s.battery).replace('%', '')) + '%' : '-'}</td><td style="white-space:nowrap">${esc(showDate(String(r.s.dateIn || '').slice(0, 10))) || '-'}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
+                    $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Màu sắc'], ['IMEI'], ['Tình trạng'], ['Pin'], ['Ngày nhập'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
+                        <td>${i + 1}</td><td><b>${esc(splitName(r.s.name)[0])}</b></td><td>${esc(splitName(r.s.name)[1])}</td><td>${esc(r.s.imei)}</td><td>${esc(condText(r.s))}</td><td>${r.s.battery ? esc(String(r.s.battery).replace('%', '')) + '%' : '-'}</td><td style="white-space:nowrap">${esc(showDate(String(r.s.dateIn || '').slice(0, 10))) || '-'}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
                         <td>${esc(r.partner)}<div class="muted">${esc(r.number)}</div></td><td class="num">${money(r.price)}</td></tr>`), 'Chưa có máy nào đã bán');
                     const orders = db.orders.filter(o => inRange(o.datetime.length >= 10 && /^\d\d\/\d\d\/\d{4}/.test(o.datetime) ? o.datetime.slice(6, 10) + '-' + o.datetime.slice(3, 5) + '-' + o.datetime.slice(0, 2) : o.datetime, val('od-from'), val('od-to')) && matchText(val('od-q'), o.number, o.customer, o.phone, o.address, o.staff));
                     $('sd-orders').innerHTML = (orders.length > 100 ? `<div class="muted" style="margin-bottom:6px">Có ${orders.length} hoá đơn, đang hiện 100 hoá đơn mới nhất. Dùng ô tìm để thu hẹp.</div>` : '') + table([['Số HĐ'], ['Ngày'], ['Khách'], ['Nhân viên'], ['Khách trả', 'num'], ['PDF'], ['']], orders.slice(0, 100).map(o => `<tr>
