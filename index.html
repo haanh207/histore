@@ -1915,6 +1915,7 @@
             sold: {
                 shell: () => `<div id="sd-stats"></div><div class="card"><h2>Máy đã bán</h2><div class="filters">
                     ${field('sd-from', 'Từ ngày bán', 'type="date"')}${field('sd-to', 'Đến ngày bán', 'type="date"')}
+                    ${select('sd-cat', 'Phân loại', [['', 'Tất cả'], ...opts(['iPhone', 'iPad', 'Apple Pencil', 'Mac', 'Apple Watch', 'AirPods', 'Phụ kiện', 'Khác'])])}
                     ${field('sd-q', 'Tìm máy, IMEI, khách, số HĐ', 'type="search"')}</div><div id="sd-table" style="margin-top:10px"></div></div>
                     <div class="card"><h2>Hoá đơn gần đây</h2><div id="sd-orders"></div></div>
                     <details class="card"><summary style="cursor:pointer;font-weight:800;color:#0b2259">XUẤT KHO KHÔNG BÁN (trả NCC, hỏng, mất...)</summary>
@@ -1943,12 +1944,13 @@
                         const l = sales[s.id];
                         return { s, date: (l ? l.time : s.dateOut || '').slice(0, 10), price: l ? l.revenue : s.price, number: l ? l.number : '', partner: l ? l.partner : '' };
                     }).filter(r => (!val('sd-from') && !val('sd-to')) || (r.date && inRange(r.date, val('sd-from'), val('sd-to'))))
+                      .filter(r => !val('sd-cat') || category(r.s.name) === val('sd-cat'))
                       .filter(r => matchText(val('sd-q'), r.s.name, r.s.imei, r.partner, r.number))
                       .sort((a, b) => b.date.localeCompare(a.date));
                     const known = rows.filter(r => r.s.cost !== '' && r.price !== '');
-                    $('sd-stats').innerHTML = stats([['Số máy đã bán', sum(rows, r => r.s.qtyIn)], ['Doanh thu', money(sum(rows, r => r.price))], ['Lãi (máy có giá nhập)', money(sum(known, r => r.price - r.s.cost))]]);
-                    $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
-                        <td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td><td>${esc(r.s.imei)}</td><td>${esc(condText(r.s))}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
+                    $('sd-stats').innerHTML = stats([['Số máy đã bán' + (val('sd-cat') ? ' (' + val('sd-cat') + ')' : ''), sum(rows, r => r.s.qtyIn)], ['Doanh thu', money(sum(rows, r => r.price))], ['Lãi (máy có giá nhập)', money(sum(known, r => r.price - r.s.cost))]]);
+                    $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Phân loại'], ['IMEI'], ['Tình trạng'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
+                        <td>${i + 1}</td><td><b>${esc(r.s.name)}</b></td><td>${esc(category(r.s.name))}</td><td>${esc(r.s.imei)}</td><td>${esc(condText(r.s))}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
                         <td>${esc(r.partner)}<div class="muted">${esc(r.number)}</div></td><td class="num">${money(r.price)}</td></tr>`), 'Chưa có máy nào đã bán');
                     $('sd-orders').innerHTML = table([['Số HĐ'], ['Ngày'], ['Khách'], ['Khách trả', 'num'], ['PDF'], ['']], db.orders.slice(0, 30).map(o => `<tr>
                         <td><b>${esc(o.number)}</b></td><td>${esc(showDate(o.datetime))}</td><td>${esc(o.customer)}</td><td class="num">${money(o.total)}</td>
