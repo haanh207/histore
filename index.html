@@ -1700,6 +1700,8 @@
         const condText = s => [s.condition, s.note].filter(Boolean).join(', ');
         // Tách tên và màu: "iPad Pro M1 256GB - Gray" -> ["iPad Pro M1 256GB", "Gray"]
         const splitName = n => { const m = String(n).match(/^(.*\S)\s+-\s+([^-]+)$/); return m ? [m[1], m[2].trim()] : [String(n), '']; };
+        // Tách dung lượng khỏi tên: "iPad Air 7 128GB" -> ["iPad Air 7", "128GB"]
+        const splitStorage = n => { const m = String(n).match(/\s*\b(\d+(?:[.,]\d+)?)\s*(GB|TB)\b/i); return m ? [String(n).replace(m[0], ' ').replace(/\s{2,}/g, ' ').trim(), (m[1] + m[2]).toUpperCase()] : [String(n), '']; };
         const inStock = () => db.stock.filter(s => s.remaining > 0);
 
         function category(name) {
@@ -1942,8 +1944,8 @@
                     });
                     $('ap-sum').innerHTML = table([['STT'], ['Sản phẩm'], ['Số lượng', 'num'], ['Tổng giá bán', 'num']], Object.values(groups).sort((a, b) => a.name.localeCompare(b.name)).map((g, i) => `<tr><td>${i + 1}</td><td><b>${esc(g.name)}</b></td><td class="num">${g.n}</td><td class="num">${money(g.price)}</td></tr>`)
                         .concat([`<tr style="background:#f1f5f9;font-weight:800"><td></td><td>TỔNG CỘNG</td><td class="num">${total.n}</td><td class="num">${money(total.price)}</td></tr>`]), 'Không có dữ liệu');
-                    $('ap-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Màu sắc'], ['IMEI / Seri'], ['Pin'], ['Tình trạng'], ['Ngày nhập'], ['Trạng thái'], ['Giá bán', 'num'], ['']], list.map((s, i) => `<tr>
-                        <td>${i + 1}</td><td><b>${esc(splitName(s.name)[0])}</b></td><td>${esc(splitName(s.name)[1])}</td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(condText(s))}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td>
+                    $('ap-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Dung lượng'], ['Màu sắc'], ['IMEI / Seri'], ['Pin'], ['Tình trạng'], ['Ngày nhập'], ['Trạng thái'], ['Giá bán', 'num'], ['']], list.map((s, i) => `<tr>
+                        <td>${i + 1}</td><td><b>${esc(splitStorage(splitName(s.name)[0])[0])}</b></td><td>${esc(splitStorage(splitName(s.name)[0])[1])}</td><td>${esc(splitName(s.name)[1])}</td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(condText(s))}</td>
                         <td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10))) || '-'}</td><td>${statusTag(s.status)}</td><td class="num">${money(s.price)}</td>
                         <td style="white-space:nowrap"><button class="btn sm ghost" data-edit="${esc(s.id)}">Sửa</button> ${s.remaining > 0 ? `<button class="btn sm" data-sell="${esc(s.id)}">Lên đơn</button>` : ''}</td></tr>`), 'Không có máy phù hợp');
                 }
@@ -1986,8 +1988,8 @@
                       .sort((a, b) => b.date.localeCompare(a.date));
                     const known = rows.filter(r => r.s.cost !== '' && r.price !== '');
                     $('sd-stats').innerHTML = stats([['Số máy đã bán', sum(rows, r => r.s.qtyIn)], ['Doanh thu', money(sum(rows, r => r.price))], ['Lãi (máy có giá nhập)', money(sum(known, r => r.price - r.s.cost)), 'admin-only']]);
-                    $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Màu sắc'], ['IMEI'], ['Pin'], ['Tình trạng'], ['Ngày nhập'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
-                        <td>${i + 1}</td><td><b>${esc(splitName(r.s.name)[0])}</b></td><td>${esc(splitName(r.s.name)[1])}</td><td>${esc(r.s.imei)}</td><td>${r.s.battery ? esc(String(r.s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(condText(r.s))}</td><td style="white-space:nowrap">${esc(showDate(String(r.s.dateIn || '').slice(0, 10))) || '-'}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
+                    $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Dung lượng'], ['Màu sắc'], ['IMEI'], ['Pin'], ['Tình trạng'], ['Ngày nhập'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
+                        <td>${i + 1}</td><td><b>${esc(splitStorage(splitName(r.s.name)[0])[0])}</b></td><td>${esc(splitStorage(splitName(r.s.name)[0])[1])}</td><td>${esc(splitName(r.s.name)[1])}</td><td>${esc(r.s.imei)}</td><td>${r.s.battery ? esc(String(r.s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(condText(r.s))}</td><td style="white-space:nowrap">${esc(showDate(String(r.s.dateIn || '').slice(0, 10))) || '-'}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
                         <td>${esc(r.partner)}<div class="muted">${esc(r.number)}</div></td><td class="num">${money(r.price)}</td></tr>`), 'Chưa có máy nào đã bán');
                     const orders = db.orders.filter(o => inRange(o.datetime.length >= 10 && /^\d\d\/\d\d\/\d{4}/.test(o.datetime) ? o.datetime.slice(6, 10) + '-' + o.datetime.slice(3, 5) + '-' + o.datetime.slice(0, 2) : o.datetime, val('od-from'), val('od-to')) && matchText(val('od-q'), o.number, o.customer, o.phone, o.address, o.staff));
                     $('sd-orders').innerHTML = (orders.length > 100 ? `<div class="muted" style="margin-bottom:6px">Có ${orders.length} hoá đơn, đang hiện 100 hoá đơn mới nhất. Dùng ô tìm để thu hẹp.</div>` : '') + table([['Số HĐ'], ['Ngày'], ['Khách'], ['Nhân viên'], ['Khách trả', 'num'], ['PDF'], ['']], orders.slice(0, 100).map(o => `<tr>
@@ -2047,8 +2049,8 @@
                 },
                 update() {
                     const list = db.stock.filter(s => matchText(val('in-q'), s.name, s.imei, s.condition)).slice().sort((a, b) => String(b.dateIn).localeCompare(String(a.dateIn)));
-                    $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
-                        <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${esc(s.condition)}</td>
+                    $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
+                        <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(s.condition)}</td>
                         <td class="num">${s.qtyIn}</td><td class="num">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
                         <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
                 }
