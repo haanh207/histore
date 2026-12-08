@@ -1999,7 +1999,8 @@
             // ---------- NHẬP KHO (gồm cả lịch sử nhập) ----------
             import: {
                 shell: () => `<div class="card"><h2>Nhập kho</h2><form id="in-form"><div class="form-grid">
-                    ${field('in-name', 'Tên sản phẩm *', 'autocomplete="off" required placeholder="iPhone 18 ProMax 256GB"')}
+                    ${field('in-name', 'Tên sản phẩm *', 'autocomplete="off" required placeholder="iPhone 18 ProMax"')}
+                    ${field('in-storage', 'Dung lượng', 'autocomplete="off" list="dl-storage" placeholder="256GB"')}<datalist id="dl-storage"><option value="64GB"><option value="128GB"><option value="256GB"><option value="512GB"><option value="1TB"><option value="2TB"></datalist>
                     ${field('in-color', 'Màu sắc', 'autocomplete="off" placeholder="Băng Thanh"')}
                     ${field('in-condition', 'Tình trạng', 'autocomplete="off" placeholder="Zin all, xước nhẹ viền, ios 18"')}
                     ${field('in-battery', 'Pin (%)', 'type="number" min="0" max="100"')}
@@ -2015,10 +2016,10 @@
                     let key = newKey();
                     const syncPencil = () => {
                         const pen = category(val('in-name')) === 'Apple Pencil';
-                        ['in-imei', 'in-battery'].forEach(id => { $(id).closest('.fld').style.display = pen ? 'none' : ''; });
+                        ['in-imei', 'in-battery', 'in-storage'].forEach(id => { $(id).closest('.fld').style.display = pen ? 'none' : ''; });
                         $('in-condition').setAttribute('list', pen ? 'dl-pen' : '');
                         $('in-condition').placeholder = pen ? 'Body hoặc Full box' : 'Zin all, xước nhẹ viền, ios 18';
-                        if (pen) { $('in-imei').value = ''; $('in-qty').disabled = false; }
+                        if (pen) { $('in-imei').value = ''; $('in-storage').value = ''; $('in-qty').disabled = false; }
                     };
                     $('in-name').addEventListener('input', syncPencil);
                     // Apple Pencil: không cần IMEI, chỉ chọn Body hoặc Full box
@@ -2032,7 +2033,12 @@
                     $('in-imei').addEventListener('input', () => { $('in-qty').disabled = !!val('in-imei'); });
                     $('in-form').addEventListener('submit', async e => {
                         e.preventDefault();
-                        const base = { name: val('in-name') + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: 'Còn hàng', cost: Number(val('in-cost')), price: val('in-price') === '' ? '' : Number(val('in-price')), supplier: '', note: '' };
+                        // Ghép tên: Tên + Dung lượng + " - " + Màu (vd: iPad Air 7 128GB - Starlight)
+                        let storage = val('in-storage').toUpperCase().replace(/\s+/g, '');
+                        if (/^\d+$/.test(storage)) storage += Number(storage) <= 2 ? 'TB' : 'GB';
+                        const baseName = val('in-name');
+                        const fullName = baseName + (storage && !fold(baseName).includes(fold(storage)) ? ' ' + storage : '');
+                        const base = { name: fullName + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: 'Còn hàng', cost: Number(val('in-cost')), price: val('in-price') === '' ? '' : Number(val('in-price')), supplier: '', note: '' };
                         const serials = val('in-imei').split(/\n+/).map(s => s.trim()).filter(Boolean);
                         const entries = serials.length ? serials.map(imei => Object.assign({ imei, qty: 1 }, base)) : [Object.assign({ imei: '', qty: Number(val('in-qty')) || 1 }, base)];
                         const ok = await submitAction(e.submitter, 'stockIn', { key, staff: val('in-staff'), entries }, `Đã nhập ${serials.length || entries[0].qty} sản phẩm vào kho`);
@@ -2041,9 +2047,10 @@
                 },
                 update() {
                     const list = db.stock.filter(s => matchText(val('in-q'), s.name, s.imei, s.condition)).slice().sort((a, b) => String(b.dateIn).localeCompare(String(a.dateIn)));
-                    $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái']], list.slice(0, 200).map((s, i) => `<tr>
+                    $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
                         <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${esc(s.condition)}</td>
-                        <td class="num">${s.qtyIn}</td><td class="num">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td></tr>`), 'Kho đang trống');
+                        <td class="num">${s.qtyIn}</td><td class="num">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
+                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
                 }
             },
             // ---------- TỒN KHO ----------
@@ -2105,7 +2112,9 @@
             if (!s) return;
             $('edit-modal').dataset.id = id;
             const statuses = [...new Set([...STATUSES.slice(0, 4), s.status])];
-            $('edit-body').innerHTML = `<b style="color:#0b2259">${esc(s.name)}</b><div class="muted">${esc(s.imei)}</div>
+            $('edit-body').innerHTML = `<b style="color:#0b2259">${esc(splitName(s.name)[0])}</b>
+                ${field('ed-imei', 'IMEI / Seri', `autocomplete="off" value="${esc(s.imei)}"`)}
+                ${field('ed-color', 'Màu sắc', `autocomplete="off" placeholder="Băng Thanh" value="${esc(splitName(s.name)[1])}"`)}
                 ${field('ed-condition', 'Tình trạng', `value="${esc(s.condition)}"`)}${field('ed-battery', 'Pin (%)', `value="${esc(s.battery)}"`)}
                 ${s.remaining > 0 ? select('ed-status', 'Trạng thái', opts(statuses)) : ''}
                 ${field('ed-cost', 'Giá nhập (đ)', `type="number" min="0" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `type="number" min="0" value="${esc(s.price)}"`, 'admin-only')}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
@@ -2117,7 +2126,24 @@
             const num = id => val(id) === '' ? '' : Number(val(id));
             const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), cost: num('ed-cost'), price: num('ed-price') };
             if ($('ed-status')) fields.status = val('ed-status');
+            // Màu nằm trong tên sản phẩm ("Tên - Màu"): chỉ ghi lại tên khi màu thay đổi
+            const cur = db.stock.find(x => x.id === $('edit-modal').dataset.id);
+            if (cur) {
+                const [baseName, oldColor] = splitName(cur.name);
+                const newColor = val('ed-color').replace(/\s+/g, ' ');
+                if (newColor !== oldColor) fields.name = newColor ? `${baseName} - ${newColor}` : baseName;
+                // IMEI / Seri: chỉ gửi khi có thay đổi
+                const newImei = val('ed-imei');
+                if (newImei !== String(cur.imei || '')) fields.imei = newImei;
+            }
             if (await submitAction(event.submitter, 'update', { id: $('edit-modal').dataset.id, fields }, 'Đã cập nhật')) $('edit-modal').style.display = 'none';
+        }
+        async function deleteStock(button) {
+            const s = db.stock.find(x => x.id === button.dataset.del);
+            if (!s) return;
+            const label = s.name + (s.imei ? ' (' + s.imei + ')' : '');
+            if (!confirm(`Xóa "${label}" khỏi kho?\nDòng này sẽ bị xóa khỏi Google Sheet và không khôi phục lại được.`)) return;
+            await submitAction(button, 'delete', { id: s.id }, 'Đã xóa sản phẩm khỏi kho');
         }
         async function cancelInvoice(button) {
             const number = button.dataset.cancel;
@@ -2145,6 +2171,7 @@
             else if (b.dataset.edit) openEdit(b.dataset.edit);
             else if (b.dataset.sell) sellDevice(b.dataset.sell);
             else if (b.dataset.cancel) cancelInvoice(b);
+            else if (b.dataset.del) deleteStock(b);
         });
         function resetData() {
             db = { stock: [], ledger: [], orders: [], loaded: false };
