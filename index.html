@@ -104,62 +104,59 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 0;
+                margin: 0mm;
             }
             html, body {
-                background: #ffffff !important;
-                margin: 0 !important;
-                padding: 0 !important;
+                width: 210mm !important;
                 height: auto !important;
                 min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
                 overflow: visible !important;
                 display: block !important;
+                -webkit-text-size-adjust: 100% !important;
             }
-            .no-print {
+            .no-print, #login-screen, #qr-modal, #edit-modal, #toast-box, #mobile-bar {
                 display: none !important;
             }
-            .main-layout {
+            .main-layout, .preview-pane, .preview-scale-wrapper {
                 display: block !important;
+                position: static !important;
+                width: 210mm !important;
                 height: auto !important;
-                overflow: visible !important;
-            }
-            .preview-pane {
-                width: 100% !important;
-                height: auto !important;
-                padding: 0 !important;
+                min-height: 0 !important;
                 margin: 0 !important;
+                padding: 0 !important;
                 overflow: visible !important;
                 background: #ffffff !important;
-                display: block !important;
-            }
-            .preview-scale-wrapper {
                 transform: none !important;
-                width: 100% !important;
-                margin: 0 !important;      /* bỏ margin âm do JS co giãn trên điện thoại */
-                padding: 0 !important;
-                height: auto !important;
             }
             .a4-page {
                 width: 210mm !important;
-                /* Thấp hơn khổ giấy 1mm: tránh làm tròn px khiến tràn sang trang trắng */
-                height: 296mm !important;
-                min-height: 0 !important;
-                max-height: 296mm !important;
-                overflow: hidden !important;
-                margin: 0 !important;
-                padding: 13mm 15mm 11mm 15mm !important;
+                /* Chiều cao 278mm giúp vừa khít cả khi Safari/AirPrint tự thêm lề in mặc định */
+                height: 278mm !important;
+                min-height: 278mm !important;
+                max-height: 278mm !important;
+                margin: 0 auto !important;
+                padding: 10mm 14mm 9mm 14mm !important;
                 box-shadow: none !important;
                 border: none !important;
                 box-sizing: border-box !important;
-                break-inside: avoid;
-                page-break-inside: avoid;
-                break-after: auto !important;
-                page-break-after: auto !important;
+                overflow: hidden !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
-            /* Chỉ ngắt trang TRƯỚC trang thứ 2, không ngắt sau trang cuối */
-            .a4-page + .a4-page {
-                break-before: page;
-                page-break-before: always;
+            #invoice-page-1 {
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+            #invoice-page-2 {
+                page-break-after: auto !important;
+                break-after: auto !important;
             }
             * {
                 -webkit-print-color-adjust: exact !important;
