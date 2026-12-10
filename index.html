@@ -201,6 +201,8 @@
         /* html2canvas lệch chữ khi img là block */
         .pdf-stage img { display:inline-block !important; }
         body[data-role="staff"] .admin-only { display:none !important; }
+        /* Tài khoản chung được xem báo cáo và giá vốn; chỉ ẩn thao tác xoá dữ liệu. */
+        body[data-role="shared"] .shared-protected { display:none !important; }
         input[readonly]#staff-name { background:#f1f5f9; }
         .st-select { border:1px solid #cbd5e1; border-radius:8px; padding:3px 6px; font-size:12px; font-weight:700; background:#fff; }
         .st-select:disabled { opacity:.5; }
@@ -1492,11 +1494,20 @@
             return SHEET_URL || loadSetting('istore-sheet-url');
         }
         async function callSheet(url, payload) {
-            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 25000);
+            try {
+                const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), signal: controller.signal });
+                const raw = await res.text();
+                try { return JSON.parse(raw); }
+                catch (_) { throw new Error('Máy chủ trả về dữ liệu không hợp lệ. Hãy kiểm tra quyền triển khai Apps Script và thử tải lại.'); }
+            } catch (e) {
+                if (e.name === 'AbortError') throw new Error('Kết nối quá thời gian chờ 25 giây. Hãy kiểm tra Google Sheet trước khi gửi lại để tránh tạo đơn trùng.');
+                throw e;
+            } finally { clearTimeout(timer); }
         }
 
-        // ==================== ĐĂNG NHẬP ADMIN ====================
+        // ==================== ĐĂNG NHẬP TÀI KHOẢN CỬA HÀNG ====================
         function getToken() {
             try { return sessionStorage.getItem('istore-token') || memoryToken; } catch (e) { return memoryToken; }
         }
@@ -1541,7 +1552,7 @@
                     const messages = {
                         wrong: 'Sai tài khoản hoặc mật khẩu.',
                         locked: 'Nhập sai quá nhiều lần. Thử lại sau 10 phút.',
-                        nopassword: 'Chưa đặt ADMIN_PASSWORD trong Apps Script.'
+                        nopassword: 'Chưa cấu hình SHARED_USER / SHARED_PASSWORD hoặc ADMIN_PASSWORD trong Apps Script.'
                     };
                     error.textContent = messages[result.error] || 'Không đăng nhập được. Kiểm tra lại Apps Script.';
                 }
@@ -2065,7 +2076,7 @@
                     $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
                         <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(s.condition)}</td>
                         <td class="num">${s.qtyIn}</td><td class="num">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
-                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
+                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger shared-protected" data-del="${esc(s.id)}" title="Chỉ quản trị được xóa sản phẩm">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
                 }
             },
             // ---------- TỒN KHO ----------
@@ -2198,15 +2209,17 @@
         function getSession() { try { return JSON.parse(sessionStorage.getItem('istore-session') || 'null'); } catch (e) { return null; } }
         // Chỉ tài khoản nhân viên mới tự điền tên; quản lý / tài khoản chung để trống cho người lập tự nhập
         function sessionName() { const s = getSession(); return s && s.role === 'staff' ? s.name : ''; }
-        function isAdmin() { const s = getSession(); return !s || s.role !== 'staff'; }
+        function isAdmin() { const s = getSession(); return !s || s.role === 'admin'; }
         function saveSession(result) {
             try { result ? sessionStorage.setItem('istore-login-at', String(Date.now())) : sessionStorage.removeItem('istore-login-at'); } catch (e) {}
             try { result ? sessionStorage.setItem('istore-session', JSON.stringify({ role: result.role || 'admin', name: result.name || '', user: result.user || '' })) : sessionStorage.removeItem('istore-session'); } catch (e) {}
             applyRole();
         }
         function applyRole() {
-            const staff = !isAdmin();
-            document.body.dataset.role = staff ? 'staff' : 'admin';
+            const s = getSession();
+            const role = s && s.role ? s.role : 'admin';
+            const staff = role === 'staff';
+            document.body.dataset.role = role === 'shared' ? 'shared' : (staff ? 'staff' : 'admin');
             const input = $('staff-name');
             if (input) {
                 if (staff) { input.value = sessionName(); input.readOnly = true; }
