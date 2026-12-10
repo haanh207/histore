@@ -39,7 +39,7 @@
             color: #1e293b;
         }
 
-        /* Tùy chỉnh thanh cuộn cho bảng điều khiển và vùng xem trước */
+     
         ::-webkit-scrollbar {
             width: 7px;
             height: 7px;
@@ -76,6 +76,18 @@
                 transform-origin: top center;
             }
         }
+
+        @media print {
+  @page {
+    size: A4;
+    margin: 0; /* Ẩn toàn bộ link web, tiêu đề và số trang của trình duyệt */
+  }
+
+  body {
+    margin: 0;
+    padding: 15mm; /* Tạo lại khoảng trắng lề giấy cho nội dung hóa đơn */
+  }
+}
 
         /* Điện thoại & máy tính bảng: cho phép vuốt cuộn toàn trang */
         @media screen and (max-width: 1023px) {
