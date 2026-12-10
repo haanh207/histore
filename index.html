@@ -9,7 +9,7 @@
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
     <!-- Font Awesome for UI Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
@@ -79,6 +79,10 @@
 
         /* Điện thoại & máy tính bảng: cho phép vuốt cuộn toàn trang */
         @media screen and (max-width: 1023px) {
+            /* Chữ >= 16px để iPhone không tự phóng to khi chạm vào ô nhập */
+            input, select, textarea { font-size: 16px !important; }
+            body { padding-bottom: 68px; }
+            #toast-box { bottom: 76px !important; }
             html, body {
                 height: auto !important;
                 overflow-x: hidden !important;
@@ -242,7 +246,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <button data-invoice-only type="button" onclick="resetNewOrder()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+            <button data-invoice-only type="button" onclick="confirmResetOrder()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-rotate-right"></i>
                 <span>Làm mới đơn</span>
             </button>
@@ -275,6 +279,16 @@
             <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
             <span id="toast-msg">Thông báo</span>
         </div>
+    </div>
+
+    <!-- Thanh cố định dưới đáy trên điện thoại: tổng tiền + Xuất + In -->
+    <div id="mobile-bar" data-invoice-only class="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-300 shadow-[0_-4px_12px_rgba(0,0,0,.08)] flex items-center gap-2 px-3 py-2">
+        <div class="flex-1 min-w-0">
+            <div class="text-[11px] text-slate-500 leading-none">Khách thanh toán</div>
+            <div id="mobile-total" class="text-base font-extrabold text-[#0b2259] truncate">0đ</div>
+        </div>
+        <button type="button" onclick="exportToSheet()" class="px-3 py-2 bg-amber-400 text-slate-950 text-sm font-bold rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-table"></i> Xuất</button>
+        <button type="button" onclick="window.print()" class="px-3 py-2 bg-emerald-500 text-slate-950 text-sm font-bold rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-print"></i> In</button>
     </div>
 
     <!-- Hộp mã QR chuyển khoản (không in) -->
@@ -394,6 +408,7 @@
                         <div id="wrap-new-price">
                             <label class="block text-xs font-semibold text-slate-600 mb-1" id="label-item-price">Đơn giá (đ)</label>
                             <input type="number" id="new-item-price" min="0" step="1000" placeholder="0" oninput="onNewPriceInput()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold focus:border-[#0b2259] focus:outline-none">
+                            <div id="new-price-hint" class="text-[11px] font-semibold text-emerald-700 mt-0.5 min-h-[14px]"></div>
                         </div>
                         <div id="wrap-new-discount">
                             <label class="block text-xs font-semibold text-slate-600 mb-1" id="label-item-discount">Giảm giá (đ)</label>
@@ -604,10 +619,15 @@
                             <div>
                                 <div class="text-[11.5px] font-bold text-slate-900">Khách hàng xác nhận</div>
                                 <div class="text-[10px] text-slate-500 mt-0.5">(Đã kiểm tra máy, nhận đủ phụ kiện và đồng ý các điều khoản)</div>
+                                <div style="min-height:44px"></div>
                             </div>
                             <div>
                                 <div class="text-[11.5px] font-bold text-slate-900">Đại diện H-Istore</div>
                                 <div class="text-[10px] text-slate-500 mt-0.5">(Nhân viên bán hàng / Kỹ thuật ký, ghi rõ họ tên)</div>
+                                <div style="min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                                    <div id="pv-signature" style="font-family:'Dancing Script','Segoe Script','Brush Script MT',cursive;font-size:22px;line-height:1.1;color:#0b2259;transform:rotate(-3deg);"></div>
+                                    <div id="pv-signature-time" style="font-size:8.5px;color:#64748b;display:none;"></div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -922,7 +942,15 @@
             }
         }
 
+        function updatePriceHint() {
+            const el = document.getElementById('new-price-hint');
+            if (!el) return;
+            const v = Number(document.getElementById('new-item-price').value) || 0;
+            el.textContent = v > 0 ? formatNumber(v) + 'đ' : '';
+        }
+
         function onNewPriceInput() {
+            updatePriceHint();
             if (currentItemType === 'gift') {
                 const price = Number(document.getElementById('new-item-price').value) || 0;
                 document.getElementById('new-item-discount').value = price;
@@ -968,6 +996,7 @@
             document.getElementById('new-item-condition').value = '';
             document.getElementById('new-item-price').value = '';
             document.getElementById('new-item-discount').value = '';
+            updatePriceHint();
             if (currentItemType === 'normal') {
                 document.getElementById('new-item-sub').value = '';
             }
@@ -1155,6 +1184,14 @@
                 paidUndo = null;
             }
             document.getElementById('pv-paid-stamp').style.display = isPaid ? 'block' : 'none';
+            const sig = document.getElementById('pv-signature');
+            const sigTime = document.getElementById('pv-signature-time');
+            if (sig && sigTime) {
+                const who = document.getElementById('staff-name').value.trim() || 'H-Istore';
+                sig.textContent = isPaid ? who : '';
+                sigTime.textContent = isPaid ? 'Đã ký điện tử · ' + document.getElementById('invoice-datetime').value.trim() : '';
+                sigTime.style.display = isPaid ? 'block' : 'none';
+            }
             document.getElementById('btn-paid').style.background = isPaid ? '#475569' : '#059669';
             document.getElementById('btn-paid-text').textContent = isPaid ? 'Bỏ đánh dấu đã thanh toán' : 'Đã thanh toán';
         }
@@ -1320,6 +1357,8 @@
             const totals = calculateTotals();
             document.getElementById('pv-subtotal').textContent = formatNumber(totals.subtotal);
             document.getElementById('sidebar-grand-total').textContent = formatNumber(totals.grandTotal) + 'đ';
+            const mobileTotal = document.getElementById('mobile-total');
+            if (mobileTotal) mobileTotal.textContent = formatNumber(totals.grandTotal) + 'đ';
 
             const rowGiftDisc = document.getElementById('pv-row-gift-discount');
             if (totals.totalDiscount > 0) {
@@ -1583,7 +1622,13 @@
                 return;
             }
             const order = collectOrder();
-            order.key = orderKey(JSON.stringify(order));
+            if (!order.staff && !confirm('Chưa nhập tên nhân viên bán. Vẫn xuất đơn?')) {
+                document.getElementById('staff-name').focus();
+                return;
+            }
+            // Mã chống trùng không tính giờ (giờ tự nhảy mỗi phút)
+            const { datetime: _dt, ...stable } = order;
+            order.key = orderKey(JSON.stringify(stable));
             if (lastExport === order.key) {
                 showToast('Đơn này đã được xuất rồi');
                 return;
@@ -1602,7 +1647,7 @@
                 if (result.error === 'number') {
                     document.getElementById('invoice-number').value = result.next;
                     renderInvoice();
-                    alert(`Số hoá đơn ${order.number} đã dùng rồi. Đã đổi sang ${result.next}, hãy bấm xuất lại.\n(Nếu bạn đang sửa đơn cũ: huỷ đơn đó ở mục Xuất / Nhập máy trước.)`);
+                    alert(`Số hoá đơn ${order.number} đã dùng rồi. Đã đổi sang ${result.next}, hãy bấm xuất lại.\n(Nếu bạn đang sửa đơn cũ: huỷ đơn đó ở tab Đã bán, mục Hoá đơn đã xuất, trước.)`);
                     return;
                 }
                 if (result.error === 'invalid' || result.error === 'server') {
@@ -1612,13 +1657,19 @@
                 if (!result.ok) throw new Error(result.error);
                 lastExport = order.key;
                 if ((result.warnings || []).length) alert('Lưu ý:\n- ' + result.warnings.join('\n- '));
-                showToast('Đã xuất đơn vào Google Sheet');
+                showToast('Đã xuất đơn vào Google Sheet. Bấm "Làm mới đơn" để lập đơn mới.');
                 refreshData();
             } catch (e) {
                 showToast('Chưa xác nhận được việc lưu. Hãy kiểm tra Sheet và cài đặt Apps Script.', true);
             } finally {
                 button.disabled = false;
             }
+        }
+
+        // Hỏi lại trước khi xoá một đơn chưa xuất lên Google Sheet
+        function confirmResetOrder() {
+            if (items.length && !lastExport && !confirm('Đơn hiện tại chưa xuất Google Sheet. Làm mới sẽ xoá toàn bộ nội dung đang nhập. Tiếp tục?')) return;
+            resetNewOrder();
         }
 
         // ==================== KHỞI TẠO ĐƠN TRỐNG MỚI ====================
@@ -1638,6 +1689,7 @@
             document.getElementById('customer-address').value = '';
             items = [];
             pickedStockId = '';
+            lastExport = '';
             isPaid = false;
             paidUndo = null;
             document.getElementById('pay-transfer').value = '';
@@ -1767,7 +1819,7 @@
                 const found = inStock().filter(x => x.imei && fold(x.imei) === fold(e.target.value.trim()));
                 pickedStockId = '';
                 if (found.length === 1) { pickStock(found[0]); showToast('Đã lấy thông tin máy từ kho'); }
-                else if (found.length > 1) showToast('Có nhiều máy trùng mã. Chọn ở mục Tình trạng SP Apple rồi bấm "Lên đơn"', true);
+                else if (found.length > 1) showToast('Có nhiều máy trùng mã. Chọn ở tab Kho Sản Phẩm Apple rồi bấm "Lên đơn"', true);
             });
             $('new-item-name').addEventListener('change', e => {
                 if (currentItemType === 'tradein') return;
@@ -1909,8 +1961,9 @@
             sold: {
                 shell: () => `<div id="sd-stats"></div><div class="card"><h2>Máy đã bán</h2><div class="filters">
                     ${field('sd-from', 'Từ ngày bán', 'type="date"')}${field('sd-to', 'Đến ngày bán', 'type="date"')}
+                    ${select('sd-cat', 'Phân loại sản phẩm', [['', 'Tất cả'], ...opts(['iPhone', 'iPad', 'Apple Pencil', 'Mac', 'Apple Watch', 'AirPods', 'Phụ kiện', 'Khác'])])}
                     ${field('sd-q', 'Tìm máy, IMEI, khách, số HĐ', 'type="search"')}</div><div id="sd-table" style="margin-top:10px"></div></div>
-                    <div class="card"><h2>Hoá đơn đã xuất (PDF)</h2><div class="filters">
+                    <div class="card"><h2>Hoá đơn đã xuất</h2><div class="filters">
                     ${field('od-from', 'Từ ngày', 'type="date"')}${field('od-to', 'Đến ngày', 'type="date"')}
                     ${field('od-q', 'Tìm số HĐ, tên khách, SĐT, nhân viên', 'type="search"')}</div><div id="sd-orders" style="margin-top:10px"></div></div>
                     <details class="card admin-only"><summary style="cursor:pointer;font-weight:800;color:#0b2259">XUẤT KHO KHÔNG BÁN (trả NCC, hỏng, mất...)</summary>
@@ -1937,19 +1990,24 @@
                     db.ledger.filter(l => l.type === 'BÁN' && l.stockId).forEach(l => { sales[l.stockId] = l; });
                     const rows = db.stock.filter(s => s.remaining === 0 && /bán|xuất/i.test(s.status)).map(s => {
                         const l = sales[s.id];
-                        return { s, date: (l ? l.time : s.dateOut || '').slice(0, 10), price: l ? l.revenue : s.price, number: l ? l.number : '', partner: l ? l.partner : '' };
+                        return { s, time: String(l ? l.time : s.dateOut || ''), date: (l ? l.time : s.dateOut || '').slice(0, 10), price: l ? l.revenue : s.price, number: l ? l.number : '', partner: l ? l.partner : '' };
                     }).filter(r => (!val('sd-from') && !val('sd-to')) || (r.date && inRange(r.date, val('sd-from'), val('sd-to'))))
+                      .filter(r => !val('sd-cat') || category(r.s.name) === val('sd-cat'))
                       .filter(r => matchText(val('sd-q'), r.s.name, r.s.imei, r.partner, r.number))
-                      .sort((a, b) => b.date.localeCompare(a.date));
+                      .sort((a, b) => {
+                          if (!a.time !== !b.time) return !a.time ? 1 : -1;
+                          return b.time.localeCompare(a.time) || String(b.s.dateIn).localeCompare(String(a.s.dateIn));
+                      });
                     const known = rows.filter(r => r.s.cost !== '' && r.price !== '');
                     $('sd-stats').innerHTML = stats([['Số máy đã bán', sum(rows, r => r.s.qtyIn)], ['Doanh thu', money(sum(rows, r => r.price))], ['Lãi (máy có giá nhập)', money(sum(known, r => r.price - r.s.cost)), 'admin-only']]);
                     $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Dung lượng'], ['Màu sắc'], ['IMEI'], ['Pin'], ['Tình trạng'], ['Ngày nhập'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
                         <td>${i + 1}</td><td><b>${esc(splitStorage(splitName(r.s.name)[0])[0])}</b></td><td>${esc(splitStorage(splitName(r.s.name)[0])[1])}</td><td>${esc(splitName(r.s.name)[1])}</td><td>${esc(r.s.imei)}</td><td>${r.s.battery ? esc(String(r.s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(condText(r.s))}</td><td style="white-space:nowrap">${esc(showDate(String(r.s.dateIn || '').slice(0, 10))) || '-'}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
                         <td>${esc(r.partner)}<div class="muted">${esc(r.number)}</div></td><td class="num">${money(r.price)}</td></tr>`), 'Chưa có máy nào đã bán');
                     const orders = db.orders.filter(o => inRange(o.datetime.length >= 10 && /^\d\d\/\d\d\/\d{4}/.test(o.datetime) ? o.datetime.slice(6, 10) + '-' + o.datetime.slice(3, 5) + '-' + o.datetime.slice(0, 2) : o.datetime, val('od-from'), val('od-to')) && matchText(val('od-q'), o.number, o.customer, o.phone, o.address, o.staff));
-                    $('sd-orders').innerHTML = (orders.length > 100 ? `<div class="muted" style="margin-bottom:6px">Có ${orders.length} hoá đơn, đang hiện 100 hoá đơn mới nhất. Dùng ô tìm để thu hẹp.</div>` : '') + table([['Số HĐ'], ['Ngày'], ['Khách'], ['Nhân viên'], ['Khách trả', 'num'], ['PDF'], ['']], orders.slice(0, 100).map(o => `<tr>
+                    const hasPdf = orders.some(o => /^https:\/\//.test(o.pdf));
+                    $('sd-orders').innerHTML = (orders.length > 100 ? `<div class="muted" style="margin-bottom:6px">Có ${orders.length} hoá đơn, đang hiện 100 hoá đơn mới nhất. Dùng ô tìm để thu hẹp.</div>` : '') + table([['Số HĐ'], ['Ngày'], ['Khách'], ['Nhân viên'], ['Khách trả', 'num'], ...(hasPdf ? [['PDF']] : []), ['']], orders.slice(0, 100).map(o => `<tr>
                         <td><b>${esc(o.number)}</b></td><td>${esc(showDate(o.datetime))}</td><td>${esc(o.customer)}<div class="muted">${esc(o.phone)}</div></td><td>${esc(o.staff)}</td><td class="num">${money(o.total)}</td>
-                        <td>${/^https:\/\//.test(o.pdf) ? `<a href="${esc(o.pdf)}" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700">Mở PDF</a>` : '-'}</td>
+                        ${hasPdf ? `<td>${/^https:\/\//.test(o.pdf) ? `<a href="${esc(o.pdf)}" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700">Mở PDF</a>` : '-'}</td>` : ''}
                         <td>${o.state === 'Đã huỷ' ? '<span class="tag bad">Đã huỷ</span>' : o.managed ? `<button class="btn sm danger admin-only" data-cancel="${esc(o.number)}">Huỷ đơn</button>` : '<span class="muted">Đơn cũ</span>'}</td></tr>`), 'Không có hoá đơn phù hợp');
                 }
             },
@@ -1961,8 +2019,8 @@
                     ${field('in-color', 'Màu sắc', 'autocomplete="off" placeholder="Băng Thanh"')}
                     ${field('in-condition', 'Tình trạng', 'autocomplete="off" placeholder="Zin all, xước nhẹ viền, ios 18"')}
                     ${field('in-battery', 'Pin (%)', 'type="number" min="0" max="100"')}
-                    ${field('in-cost', 'Giá nhập / 1 cái (đ) *', 'type="number" min="0" step="1000" required')}
-                    ${field('in-price', 'Giá bán dự kiến (đ)', 'type="number" min="0" step="1000"')}
+                    ${field('in-cost', 'Giá nhập / 1 cái (đ) *', 'inputmode="numeric" data-money autocomplete="off" required placeholder="VD: 15000000 hoặc 15tr"')}
+                    ${field('in-price', 'Giá bán dự kiến (đ)', 'inputmode="numeric" data-money autocomplete="off" placeholder="VD: 17500000 hoặc 17tr5"')}
                     ${field('in-staff', 'Nhân viên nhập')}
                     <div class="fld" id="in-imei-wrap" style="grid-column:1/-1"><label for="in-imei">IMEI / Seri (mỗi máy một dòng, bỏ trống nếu là phụ kiện)</label><textarea id="in-imei" rows="3"></textarea></div>
                     ${field('in-qty', 'Số lượng (chỉ cho hàng không IMEI)', 'type="number" min="1" value="1"')}
@@ -1995,7 +2053,7 @@
                         if (/^\d+$/.test(storage)) storage += Number(storage) <= 2 ? 'TB' : 'GB';
                         const baseName = val('in-name');
                         const fullName = baseName + (storage && !fold(baseName).includes(fold(storage)) ? ' ' + storage : '');
-                        const base = { name: fullName + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: 'Còn hàng', cost: Number(val('in-cost')), price: val('in-price') === '' ? '' : Number(val('in-price')), supplier: '', note: '' };
+                        const base = { name: fullName + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: 'Còn hàng', cost: parseMoney(val('in-cost')), price: parseMoney(val('in-price')), supplier: '', note: '' };
                         const serials = val('in-imei').split(/\n+/).map(s => s.trim()).filter(Boolean);
                         const entries = serials.length ? serials.map(imei => Object.assign({ imei, qty: 1 }, base)) : [Object.assign({ imei: '', qty: Number(val('in-qty')) || 1 }, base)];
                         const ok = await submitAction(e.submitter, 'stockIn', { key, staff: val('in-staff'), entries }, `Đã nhập ${serials.length || entries[0].qty} sản phẩm vào kho`);
@@ -2074,13 +2132,14 @@
                 ${field('ed-color', 'Màu sắc', `autocomplete="off" placeholder="Băng Thanh" value="${esc(splitName(s.name)[1])}"`)}
                 ${field('ed-condition', 'Tình trạng', `value="${esc(s.condition)}"`)}${field('ed-battery', 'Pin (%)', `value="${esc(s.battery)}"`)}
                 ${s.remaining > 0 ? select('ed-status', 'Trạng thái', opts(statuses)) : ''}
-                ${field('ed-cost', 'Giá nhập (đ)', `type="number" min="0" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `type="number" min="0" value="${esc(s.price)}"`, 'admin-only')}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
+                ${field('ed-cost', 'Giá nhập (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.price)}"`, 'admin-only')}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
             if ($('ed-status')) $('ed-status').value = s.status;
+            document.querySelectorAll('#edit-body [data-money]').forEach(el => { el.value = el.value === '' ? '' : formatNumber(parseMoney(el.value)); });
             $('edit-modal').style.display = 'flex';
         }
         async function saveEdit(event) {
             event.preventDefault();
-            const num = id => val(id) === '' ? '' : Number(val(id));
+            const num = id => parseMoney(val(id));
             const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), cost: num('ed-cost'), price: num('ed-price') };
             if ($('ed-status')) fields.status = val('ed-status');
             // Màu nằm trong tên sản phẩm ("Tên - Màu"): chỉ ghi lại tên khi màu thay đổi
@@ -2181,14 +2240,91 @@
             if (Date.now() - at < SESSION_MS) return;
             // Hết 1 giờ: yêu cầu đăng nhập lại, giữ nguyên hoá đơn đang soạn
             setToken(''); saveSession(null); resetData();
-            showLogin('Đã hết 1 giờ đăng nhập, vui lòng đăng nhập lại.' + (items.length ? ' Hoá đơn đang soạn vẫn được giữ.' : ''));
+            showLogin('Đã quá 1 giờ không thao tác, vui lòng đăng nhập lại.' + (items.length ? ' Hoá đơn đang soạn vẫn được giữ.' : ''));
         }
+        // Mỗi thao tác (chạm, gõ phím) kéo dài phiên thêm; chỉ hết phiên khi 1 giờ không dùng
+        let lastTouch = 0;
+        function touchSession() {
+            const now = Date.now();
+            if (now - lastTouch < 30000 || !getToken() || document.body.classList.contains('locked')) return;
+            lastTouch = now;
+            try { sessionStorage.setItem('istore-login-at', String(now)); } catch (e) {}
+        }
+        ['click', 'keydown', 'input', 'touchstart'].forEach(ev => document.addEventListener(ev, touchSession, { passive: true }));
         setInterval(checkExpiry, 15000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) checkExpiry(); });
 
         // Tự cập nhật khi bạn sửa tay trong Google Sheet: mỗi 60 giây và khi quay lại tab
         setInterval(() => { if (!document.hidden && !document.body.classList.contains('locked') && getToken()) refreshData(); }, 60000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.body.classList.contains('locked') && getToken()) refreshData(); });
+        // ==================== Ô NHẬP TIỀN DỄ GÕ ====================
+        // Gõ số thường: tự thêm dấu chấm (15.000.000). Gõ tắt: 850k = 850.000, 15tr = 15.000.000, 15tr5 = 15.500.000.
+        function parseMoney(v) {
+            const t = String(v == null ? '' : v).toLowerCase().replace(/\s/g, '').replace(/đ$/, '');
+            if (!t) return '';
+            let m = t.match(/^(\d+)tr(\d{1,2})?$/);
+            if (m) return Number(m[1]) * 1e6 + (m[2] ? Number(m[2]) * (m[2].length === 1 ? 1e5 : 1e4) : 0);
+            m = t.match(/^(\d+)k$/);
+            if (m) return Number(m[1]) * 1000;
+            const digits = t.replace(/\D/g, '');
+            return digits === '' ? '' : Number(digits);
+        }
+        function moneyHint(el) {
+            let hint = el.parentNode.querySelector('.money-hint');
+            if (!hint) {
+                hint = document.createElement('div');
+                hint.className = 'money-hint muted';
+                hint.style.cssText = 'color:#047857;font-weight:600;min-height:14px;margin-top:2px';
+                el.insertAdjacentElement('afterend', hint);
+            }
+            return hint;
+        }
+        document.addEventListener('input', e => {
+            const el = e.target;
+            if (!el.matches || !el.matches('input[data-money]')) return;
+            const hint = moneyHint(el);
+            if (/[a-zA-Z]/.test(el.value)) {
+                // Đang gõ tắt (k, tr): giữ nguyên chữ, hiện số tiền tương ứng bên dưới
+                const n = parseMoney(el.value);
+                hint.textContent = n === '' ? '' : '= ' + formatNumber(n) + 'đ';
+                return;
+            }
+            hint.textContent = '';
+            const caret = el.selectionStart;
+            const digitsBefore = el.value.slice(0, caret).replace(/\D/g, '').length;
+            const digits = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+            el.value = digits === '' ? '' : formatNumber(Number(digits));
+            let pos = 0, seen = 0;
+            while (pos < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[pos])) seen++; pos++; }
+            try { el.setSelectionRange(pos, pos); } catch (err) {}
+        });
+        // Rời ô: đổi cách gõ tắt thành số đầy đủ
+        document.addEventListener('focusout', e => {
+            const el = e.target;
+            if (!el.matches || !el.matches('input[data-money]')) return;
+            const n = parseMoney(el.value);
+            el.value = n === '' ? '' : formatNumber(n);
+            moneyHint(el).textContent = '';
+        });
+        document.addEventListener('reset', e => {
+            setTimeout(() => e.target.querySelectorAll('.money-hint').forEach(h => { h.textContent = ''; }), 0);
+        });
+
+        // Enter ở ô số lượng / giá / giảm giá / tình trạng = thêm vào hoá đơn (ô tên và IMEI có gợi ý nên bỏ qua)
+        ['new-item-condition', 'new-item-qty', 'new-item-price', 'new-item-discount'].forEach(id => {
+            const el = $(id);
+            if (el) el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
+        });
+        // Esc hoặc bấm ra ngoài để đóng hộp thoại
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            closeQrModal();
+            $('edit-modal').style.display = 'none';
+        });
+        ['qr-modal', 'edit-modal'].forEach(id => {
+            const m = $(id);
+            if (m) m.addEventListener('mousedown', e => { if (e.target === m) m.style.display = 'none'; });
+        });
         window.addEventListener('DOMContentLoaded', () => {
             setupPickers();
             applyRole();
