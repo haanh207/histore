@@ -201,8 +201,6 @@
         /* html2canvas lệch chữ khi img là block */
         .pdf-stage img { display:inline-block !important; }
         body[data-role="staff"] .admin-only { display:none !important; }
-        /* Tài khoản chung được xem báo cáo và giá vốn; chỉ ẩn thao tác xoá dữ liệu. */
-        body[data-role="shared"] .shared-protected { display:none !important; }
         input[readonly]#staff-name { background:#f1f5f9; }
         .st-select { border:1px solid #cbd5e1; border-radius:8px; padding:3px 6px; font-size:12px; font-weight:700; background:#fff; }
         .st-select:disabled { opacity:.5; }
@@ -1494,20 +1492,11 @@
             return SHEET_URL || loadSetting('istore-sheet-url');
         }
         async function callSheet(url, payload) {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 25000);
-            try {
-                const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), signal: controller.signal });
-                const raw = await res.text();
-                try { return JSON.parse(raw); }
-                catch (_) { throw new Error('Máy chủ trả về dữ liệu không hợp lệ. Hãy kiểm tra quyền triển khai Apps Script và thử tải lại.'); }
-            } catch (e) {
-                if (e.name === 'AbortError') throw new Error('Kết nối quá thời gian chờ 25 giây. Hãy kiểm tra Google Sheet trước khi gửi lại để tránh tạo đơn trùng.');
-                throw e;
-            } finally { clearTimeout(timer); }
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+            return res.json();
         }
 
-        // ==================== ĐĂNG NHẬP TÀI KHOẢN CỬA HÀNG ====================
+        // ==================== ĐĂNG NHẬP ADMIN ====================
         function getToken() {
             try { return sessionStorage.getItem('istore-token') || memoryToken; } catch (e) { return memoryToken; }
         }
@@ -1552,7 +1541,7 @@
                     const messages = {
                         wrong: 'Sai tài khoản hoặc mật khẩu.',
                         locked: 'Nhập sai quá nhiều lần. Thử lại sau 10 phút.',
-                        nopassword: 'Chưa cấu hình SHARED_USER / SHARED_PASSWORD hoặc ADMIN_PASSWORD trong Apps Script.'
+                        nopassword: 'Chưa đặt ADMIN_PASSWORD trong Apps Script.'
                     };
                     error.textContent = messages[result.error] || 'Không đăng nhập được. Kiểm tra lại Apps Script.';
                 }
@@ -2014,12 +2003,18 @@
                     $('sd-table').innerHTML = table([['STT'], ['Sản phẩm'], ['Dung lượng'], ['Màu sắc'], ['IMEI'], ['Pin'], ['Tình trạng'], ['Ngày nhập'], ['Ngày bán'], ['Khách / HĐ'], ['Giá bán', 'num']], rows.slice(0, 500).map((r, i) => `<tr>
                         <td>${i + 1}</td><td><b>${esc(splitStorage(splitName(r.s.name)[0])[0])}</b></td><td>${esc(splitStorage(splitName(r.s.name)[0])[1])}</td><td>${esc(splitName(r.s.name)[1])}</td><td>${esc(r.s.imei)}</td><td>${r.s.battery ? esc(String(r.s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(condText(r.s))}</td><td style="white-space:nowrap">${esc(showDate(String(r.s.dateIn || '').slice(0, 10))) || '-'}</td><td style="white-space:nowrap">${esc(showDate(r.date)) || '-'}</td>
                         <td>${esc(r.partner)}<div class="muted">${esc(r.number)}</div></td><td class="num">${money(r.price)}</td></tr>`), 'Chưa có máy nào đã bán');
-                    const orders = db.orders.filter(o => inRange(o.datetime.length >= 10 && /^\d\d\/\d\d\/\d{4}/.test(o.datetime) ? o.datetime.slice(6, 10) + '-' + o.datetime.slice(3, 5) + '-' + o.datetime.slice(0, 2) : o.datetime, val('od-from'), val('od-to')) && matchText(val('od-q'), o.number, o.customer, o.phone, o.address, o.staff));
+                    const orders = db.orders.filter(o => inRange(o.datetime.length >= 10 && /^\d\d\/\d\d\/\d{4}/.test(o.datetime) ? o.datetime.slice(6, 10) + '-' + o.datetime.slice(3, 5) + '-' + o.datetime.slice(0, 2) : o.datetime, val('od-from'), val('od-to')) && matchText(val('od-q'), o.number, o.customer, o.phone, o.address, o.staff, o.products, o.serials));
                     const hasPdf = orders.some(o => /^https:\/\//.test(o.pdf));
-                    $('sd-orders').innerHTML = (orders.length > 100 ? `<div class="muted" style="margin-bottom:6px">Có ${orders.length} hoá đơn, đang hiện 100 hoá đơn mới nhất. Dùng ô tìm để thu hẹp.</div>` : '') + table([['Số HĐ'], ['Ngày'], ['Khách'], ['Nhân viên'], ['Khách trả', 'num'], ...(hasPdf ? [['PDF']] : []), ['']], orders.slice(0, 100).map(o => `<tr>
-                        <td><b>${esc(o.number)}</b></td><td>${esc(showDate(o.datetime))}</td><td>${esc(o.customer)}<div class="muted">${esc(o.phone)}</div></td><td>${esc(o.staff)}</td><td class="num">${money(o.total)}</td>
+                    $('sd-orders').innerHTML = (orders.length > 100 ? `<div class="muted" style="margin-bottom:6px">Có ${orders.length} hoá đơn, đang hiện 100 hoá đơn mới nhất. Dùng ô tìm để thu hẹp.</div>` : '') + table([['Số HĐ'], ['Ngày'], ['Khách'], ['Sản phẩm đã bán'], ['Nhân viên'], ['Khách trả', 'num'], ...(hasPdf ? [['PDF']] : []), ['']], orders.slice(0, 100).map(o => {
+                        const productText = String(o.products || '').trim();
+                        const serialText = String(o.serials || '').trim();
+                        return `<tr>
+                        <td><b>${esc(o.number)}</b></td><td>${esc(showDate(o.datetime))}</td><td>${esc(o.customer)}<div class="muted">${esc(o.phone)}</div></td>
+                        <td style="min-width:220px;white-space:pre-line">${productText ? esc(productText) : '<span class="muted">Không có dữ liệu sản phẩm (đơn cũ)</span>'}${serialText ? `<div class="muted" style="margin-top:4px">IMEI / Seri: ${esc(serialText)}</div>` : ''}</td>
+                        <td>${esc(o.staff)}</td><td class="num">${money(o.total)}</td>
                         ${hasPdf ? `<td>${/^https:\/\//.test(o.pdf) ? `<a href="${esc(o.pdf)}" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700">Mở PDF</a>` : '-'}</td>` : ''}
-                        <td>${o.state === 'Đã huỷ' ? '<span class="tag bad">Đã huỷ</span>' : o.managed ? `<button class="btn sm danger admin-only" data-cancel="${esc(o.number)}">Huỷ đơn</button>` : '<span class="muted">Đơn cũ</span>'}</td></tr>`), 'Không có hoá đơn phù hợp');
+                        <td>${o.state === 'Đã huỷ' ? '<span class="tag bad">Đã huỷ</span>' : o.managed ? `<button class="btn sm danger admin-only" data-cancel="${esc(o.number)}">Huỷ đơn</button>` : '<span class="muted">Đơn cũ</span>'}</td></tr>`;
+                    }), 'Không có hoá đơn phù hợp');
                 }
             },
             // ---------- NHẬP KHO (gồm cả lịch sử nhập) ----------
@@ -2076,7 +2071,7 @@
                     $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
                         <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(s.condition)}</td>
                         <td class="num">${s.qtyIn}</td><td class="num">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
-                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger shared-protected" data-del="${esc(s.id)}" title="Chỉ quản trị được xóa sản phẩm">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
+                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
                 }
             },
             // ---------- TỒN KHO ----------
@@ -2209,17 +2204,15 @@
         function getSession() { try { return JSON.parse(sessionStorage.getItem('istore-session') || 'null'); } catch (e) { return null; } }
         // Chỉ tài khoản nhân viên mới tự điền tên; quản lý / tài khoản chung để trống cho người lập tự nhập
         function sessionName() { const s = getSession(); return s && s.role === 'staff' ? s.name : ''; }
-        function isAdmin() { const s = getSession(); return !s || s.role === 'admin'; }
+        function isAdmin() { const s = getSession(); return !s || s.role !== 'staff'; }
         function saveSession(result) {
             try { result ? sessionStorage.setItem('istore-login-at', String(Date.now())) : sessionStorage.removeItem('istore-login-at'); } catch (e) {}
             try { result ? sessionStorage.setItem('istore-session', JSON.stringify({ role: result.role || 'admin', name: result.name || '', user: result.user || '' })) : sessionStorage.removeItem('istore-session'); } catch (e) {}
             applyRole();
         }
         function applyRole() {
-            const s = getSession();
-            const role = s && s.role ? s.role : 'admin';
-            const staff = role === 'staff';
-            document.body.dataset.role = role === 'shared' ? 'shared' : (staff ? 'staff' : 'admin');
+            const staff = !isAdmin();
+            document.body.dataset.role = staff ? 'staff' : 'admin';
             const input = $('staff-name');
             if (input) {
                 if (staff) { input.value = sessionName(); input.readOnly = true; }
