@@ -289,7 +289,7 @@
         <button type="button" data-view="invoice" aria-current="page"><i class="fa-solid fa-file-invoice"></i> Lập hoá đơn</button>
         <button type="button" data-view="apple"><i class="fa-brands fa-apple"></i> Kho Sản Phẩm Apple</button>
         <button type="button" data-view="sold"><i class="fa-solid fa-receipt"></i> Đã bán</button>
-        <button type="button" class="admin-only" data-view="import"><i class="fa-solid fa-box-open"></i> Nhập kho</button>
+        <button type="button" data-view="import"><i class="fa-solid fa-box-open"></i> Nhập kho</button>
         <button type="button" data-view="stock"><i class="fa-solid fa-warehouse"></i> Tồn kho</button>
         <button type="button" class="admin-only" data-view="profit"><i class="fa-solid fa-chart-column"></i> Lợi nhuận</button>
     </nav>
@@ -1562,7 +1562,7 @@
                     const messages = {
                         wrong: 'Sai tài khoản hoặc mật khẩu.',
                         locked: 'Nhập sai quá nhiều lần. Thử lại sau 10 phút.',
-                        nopassword: 'Chưa đặt ADMIN_PASSWORD trong Apps Script.'
+                        nopassword: 'Chưa tạo tài khoản trong Apps Script (chạy hàm setAccounts).'
                     };
                     error.textContent = messages[result.error] || 'Không đăng nhập được. Kiểm tra lại Apps Script.';
                 }
@@ -1801,6 +1801,7 @@
                 if (!r.ok) throw new Error(r.message || (r.error ? r.error : 'Apps Script chưa cập nhật bản mới'));
                 if (!r.stock) throw new Error('Apps Script chưa cập nhật bản mới');
                 db = { stock: r.stock, ledger: r.ledger, orders: r.orders, tabs: r.tabs, loaded: true };
+                if (!isAdmin()) { db.stock.forEach(x => { x.cost = ''; }); db.ledger = (db.ledger || []).map(l => Object.assign({}, l, { cost: '' })); }
                 fillDatalists();
                 suggestNumber();
                 renderView();
@@ -2046,7 +2047,7 @@
                     ${field('in-color', 'Màu sắc', 'autocomplete="off" placeholder="Băng Thanh"')}
                     ${field('in-condition', 'Tình trạng', 'autocomplete="off" placeholder="Zin all, xước nhẹ viền, ios 18"')}
                     ${field('in-battery', 'Pin (%)', 'type="number" min="0" max="100"')}
-                    ${field('in-cost', 'Giá nhập / 1 cái (đ) *', 'inputmode="numeric" data-money autocomplete="off" required placeholder="VD: 15000000 hoặc 15tr"')}
+                    ${field('in-cost', 'Giá nhập / 1 cái (đ) *', `inputmode="numeric" data-money autocomplete="off" ${isAdmin() ? 'required' : ''} placeholder="VD: 15000000 hoặc 15tr"`, 'admin-only')}
                     ${field('in-price', 'Giá bán dự kiến (đ)', 'inputmode="numeric" data-money autocomplete="off" placeholder="VD: 17500000 hoặc 17tr5"')}
                     ${field('in-staff', 'Nhân viên nhập')}
                     <div class="fld" id="in-imei-wrap" style="grid-column:1/-1"><label for="in-imei">IMEI / Seri (mỗi máy một dòng, bỏ trống nếu là phụ kiện)</label><textarea id="in-imei" rows="3"></textarea></div>
@@ -2080,7 +2081,7 @@
                         if (/^\d+$/.test(storage)) storage += Number(storage) <= 2 ? 'TB' : 'GB';
                         const baseName = val('in-name');
                         const fullName = baseName + (storage && !fold(baseName).includes(fold(storage)) ? ' ' + storage : '');
-                        const base = { name: fullName + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: 'Còn hàng', cost: parseMoney(val('in-cost')), price: parseMoney(val('in-price')), supplier: '', note: '' };
+                        const base = { name: fullName + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: 'Còn hàng', cost: isAdmin() ? parseMoney(val('in-cost')) : '', price: parseMoney(val('in-price')), supplier: '', note: '' };
                         const serials = val('in-imei').split(/\n+/).map(s => s.trim()).filter(Boolean);
                         const entries = serials.length ? serials.map(imei => Object.assign({ imei, qty: 1 }, base)) : [Object.assign({ imei: '', qty: Number(val('in-qty')) || 1 }, base)];
                         const ok = await submitAction(e.submitter, 'stockIn', { key, staff: val('in-staff'), entries }, `Đã nhập ${serials.length || entries[0].qty} sản phẩm vào kho`);
@@ -2089,10 +2090,10 @@
                 },
                 update() {
                     const list = db.stock.filter(s => matchText(val('in-q'), s.name, s.imei, s.condition)).slice().sort((a, b) => String(b.dateIn).localeCompare(String(a.dateIn)));
-                    $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
+                    $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num admin-only'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
                         <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(s.condition)}</td>
-                        <td class="num">${s.qtyIn}</td><td class="num">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
-                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
+                        <td class="num">${s.qtyIn}</td><td class="num admin-only">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
+                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger admin-only" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
                 }
             },
             // ---------- TỒN KHO ----------
@@ -2159,7 +2160,7 @@
                 ${field('ed-color', 'Màu sắc', `autocomplete="off" placeholder="Băng Thanh" value="${esc(splitName(s.name)[1])}"`)}
                 ${field('ed-condition', 'Tình trạng', `value="${esc(s.condition)}"`)}${field('ed-battery', 'Pin (%)', `value="${esc(s.battery)}"`)}
                 ${s.remaining > 0 ? select('ed-status', 'Trạng thái', opts(statuses)) : ''}
-                ${field('ed-cost', 'Giá nhập (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.price)}"`, 'admin-only')}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
+                ${field('ed-cost', 'Giá nhập (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.price)}"`)}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
             if ($('ed-status')) $('ed-status').value = s.status;
             document.querySelectorAll('#edit-body [data-money]').forEach(el => { el.value = el.value === '' ? '' : formatNumber(parseMoney(el.value)); });
             $('edit-modal').style.display = 'flex';
@@ -2167,7 +2168,9 @@
         async function saveEdit(event) {
             event.preventDefault();
             const num = id => parseMoney(val(id));
-            const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), cost: num('ed-cost'), price: num('ed-price') };
+            const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), };
+            fields.price = num('ed-price');
+            if (isAdmin()) fields.cost = num('ed-cost');
             if ($('ed-status')) fields.status = val('ed-status');
             // Màu nằm trong tên sản phẩm ("Tên - Màu"): chỉ ghi lại tên khi màu thay đổi
             const cur = db.stock.find(x => x.id === $('edit-modal').dataset.id);
@@ -2240,7 +2243,7 @@
                 else { input.readOnly = false; }
                 renderInvoice();
             }
-            if (staff && ['import', 'profit'].includes(currentView)) showView('invoice');
+            if (staff && currentView === 'profit') showView('invoice');
         }
         // ==================== GIỜ HOÁ ĐƠN TỰ ĐỘNG ====================
         // Giờ tự chạy theo đồng hồ; chỉ dừng khi người dùng tự gõ lại giờ. Bấm "Giờ hiện tại" để chạy tự động lại.
