@@ -129,7 +129,7 @@
                 display: block !important;
                 -webkit-text-size-adjust: 100% !important;
             }
-            .no-print, #login-screen, #qr-modal, #edit-modal, #toast-box, #mobile-bar {
+            .no-print, #login-screen, #qr-modal, #account-modal, #edit-modal, #toast-box, #mobile-bar {
                 display: none !important;
             }
             .main-layout, .preview-pane, .preview-scale-wrapper {
@@ -279,6 +279,9 @@
                 <i class="fa-solid fa-print"></i>
                 <span>In / Xuất PDF (A4)</span>
             </button>
+            <button type="button" onclick="openAccountModal()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium rounded-lg cursor-pointer">
+                <i class="fa-solid fa-user-gear"></i> Tài khoản
+            </button>
             <button type="button" onclick="logout()" class="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-medium rounded-lg cursor-pointer">
                 <i class="fa-solid fa-right-from-bracket"></i> Đăng xuất
             </button>
@@ -289,7 +292,7 @@
         <button type="button" data-view="invoice" aria-current="page"><i class="fa-solid fa-file-invoice"></i> Lập hoá đơn</button>
         <button type="button" data-view="apple"><i class="fa-brands fa-apple"></i> Kho Sản Phẩm Apple</button>
         <button type="button" data-view="sold"><i class="fa-solid fa-receipt"></i> Đã bán</button>
-        <button type="button" data-view="import"><i class="fa-solid fa-box-open"></i> Nhập kho</button>
+        <button type="button" class="admin-only" data-view="import"><i class="fa-solid fa-box-open"></i> Nhập kho</button>
         <button type="button" data-view="stock"><i class="fa-solid fa-warehouse"></i> Tồn kho</button>
         <button type="button" class="admin-only" data-view="profit"><i class="fa-solid fa-chart-column"></i> Lợi nhuận</button>
     </nav>
@@ -334,6 +337,22 @@
             <div id="view-body" class="wrap"></div>
         </div>
     </main>
+    <!-- Hộp đổi tên đăng nhập / mật khẩu (admin và nhân viên đều dùng được) -->
+    <div id="account-modal" class="no-print" style="display:none;position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.65);align-items:center;justify-content:center;padding:16px;">
+        <form onsubmit="saveAccount(event)" autocomplete="off" style="background:#fff;color:#0f172a;border-radius:14px;padding:18px;width:100%;max-width:380px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;">
+            <div style="font-weight:800;color:#0b2259;">Đổi tên đăng nhập / mật khẩu</div>
+            <div id="acc-current" class="muted"></div>
+            <div class="fld"><label for="acc-old">Mật khẩu hiện tại *</label><input id="acc-old" type="password" autocomplete="current-password" required></div>
+            <div class="fld"><label for="acc-user">Tên đăng nhập mới (bỏ trống nếu giữ nguyên)</label><input id="acc-user" autocomplete="username" placeholder="Ít nhất 3 ký tự, không dấu cách"></div>
+            <div class="fld"><label for="acc-new">Mật khẩu mới (bỏ trống nếu giữ nguyên)</label><input id="acc-new" type="password" autocomplete="new-password" placeholder="Ít nhất 6 ký tự"></div>
+            <div class="fld"><label for="acc-new2">Nhập lại mật khẩu mới</label><input id="acc-new2" type="password" autocomplete="new-password"></div>
+            <div id="acc-error" role="alert" style="color:#e11d48;font-size:13px;min-height:16px;"></div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn" type="submit" id="acc-save" style="flex:1">Lưu thay đổi</button>
+                <button class="btn ghost" type="button" style="flex:1" onclick="closeAccountModal()">Đóng</button>
+            </div>
+        </form>
+    </div>
     <div id="edit-modal" class="no-print"><form onsubmit="saveEdit(event)"><div id="edit-body" style="display:flex;flex-direction:column;gap:10px"></div>
         <div style="display:flex;gap:8px"><button class="btn" type="submit" style="flex:1">Lưu</button><button class="btn ghost" type="button" style="flex:1" onclick="document.getElementById('edit-modal').style.display='none'">Đóng</button></div></form></div>
     <datalist id="dl-imei"></datalist><datalist id="dl-names"></datalist><datalist id="dl-allnames"></datalist><datalist id="dl-cond"></datalist><datalist id="dl-pen"><option value="Body"><option value="Full box"></datalist>
@@ -1562,7 +1581,7 @@
                     const messages = {
                         wrong: 'Sai tài khoản hoặc mật khẩu.',
                         locked: 'Nhập sai quá nhiều lần. Thử lại sau 10 phút.',
-                        nopassword: 'Chưa tạo tài khoản trong Apps Script (chạy hàm setAccounts).'
+                        nopassword: 'Chưa đặt ADMIN_PASSWORD trong Apps Script.'
                     };
                     error.textContent = messages[result.error] || 'Không đăng nhập được. Kiểm tra lại Apps Script.';
                 }
@@ -1579,6 +1598,7 @@
             saveSession(null);
             resetNewOrder(true);
             closeQrModal();
+            if (typeof closeAccountModal === 'function') closeAccountModal();
             resetData();
             showLogin();
         }
@@ -1801,7 +1821,6 @@
                 if (!r.ok) throw new Error(r.message || (r.error ? r.error : 'Apps Script chưa cập nhật bản mới'));
                 if (!r.stock) throw new Error('Apps Script chưa cập nhật bản mới');
                 db = { stock: r.stock, ledger: r.ledger, orders: r.orders, tabs: r.tabs, loaded: true };
-                if (!isAdmin()) { db.stock.forEach(x => { x.cost = ''; }); db.ledger = (db.ledger || []).map(l => Object.assign({}, l, { cost: '' })); }
                 fillDatalists();
                 suggestNumber();
                 renderView();
@@ -2047,7 +2066,7 @@
                     ${field('in-color', 'Màu sắc', 'autocomplete="off" placeholder="Băng Thanh"')}
                     ${field('in-condition', 'Tình trạng', 'autocomplete="off" placeholder="Zin all, xước nhẹ viền, ios 18"')}
                     ${field('in-battery', 'Pin (%)', 'type="number" min="0" max="100"')}
-                    ${field('in-cost', 'Giá nhập / 1 cái (đ) *', `inputmode="numeric" data-money autocomplete="off" ${isAdmin() ? 'required' : ''} placeholder="VD: 15000000 hoặc 15tr"`, 'admin-only')}
+                    ${field('in-cost', 'Giá nhập / 1 cái (đ) *', 'inputmode="numeric" data-money autocomplete="off" required placeholder="VD: 15000000 hoặc 15tr"')}
                     ${field('in-price', 'Giá bán dự kiến (đ)', 'inputmode="numeric" data-money autocomplete="off" placeholder="VD: 17500000 hoặc 17tr5"')}
                     ${field('in-staff', 'Nhân viên nhập')}
                     <div class="fld" id="in-imei-wrap" style="grid-column:1/-1"><label for="in-imei">IMEI / Seri (mỗi máy một dòng, bỏ trống nếu là phụ kiện)</label><textarea id="in-imei" rows="3"></textarea></div>
@@ -2081,7 +2100,7 @@
                         if (/^\d+$/.test(storage)) storage += Number(storage) <= 2 ? 'TB' : 'GB';
                         const baseName = val('in-name');
                         const fullName = baseName + (storage && !fold(baseName).includes(fold(storage)) ? ' ' + storage : '');
-                        const base = { name: fullName + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: 'Còn hàng', cost: isAdmin() ? parseMoney(val('in-cost')) : '', price: parseMoney(val('in-price')), supplier: '', note: '' };
+                        const base = { name: fullName + (val('in-color') ? ' - ' + val('in-color') : ''), condition: val('in-condition'), battery: val('in-battery'), status: 'Còn hàng', cost: parseMoney(val('in-cost')), price: parseMoney(val('in-price')), supplier: '', note: '' };
                         const serials = val('in-imei').split(/\n+/).map(s => s.trim()).filter(Boolean);
                         const entries = serials.length ? serials.map(imei => Object.assign({ imei, qty: 1 }, base)) : [Object.assign({ imei: '', qty: Number(val('in-qty')) || 1 }, base)];
                         const ok = await submitAction(e.submitter, 'stockIn', { key, staff: val('in-staff'), entries }, `Đã nhập ${serials.length || entries[0].qty} sản phẩm vào kho`);
@@ -2090,10 +2109,10 @@
                 },
                 update() {
                     const list = db.stock.filter(s => matchText(val('in-q'), s.name, s.imei, s.condition)).slice().sort((a, b) => String(b.dateIn).localeCompare(String(a.dateIn)));
-                    $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num admin-only'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
+                    $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ['Giá nhập', 'num'], ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
                         <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(s.condition)}</td>
-                        <td class="num">${s.qtyIn}</td><td class="num admin-only">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
-                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger admin-only" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
+                        <td class="num">${s.qtyIn}</td><td class="num">${money(s.cost)}</td><td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
+                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
                 }
             },
             // ---------- TỒN KHO ----------
@@ -2160,7 +2179,7 @@
                 ${field('ed-color', 'Màu sắc', `autocomplete="off" placeholder="Băng Thanh" value="${esc(splitName(s.name)[1])}"`)}
                 ${field('ed-condition', 'Tình trạng', `value="${esc(s.condition)}"`)}${field('ed-battery', 'Pin (%)', `value="${esc(s.battery)}"`)}
                 ${s.remaining > 0 ? select('ed-status', 'Trạng thái', opts(statuses)) : ''}
-                ${field('ed-cost', 'Giá nhập (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.price)}"`)}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
+                ${field('ed-cost', 'Giá nhập (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.price)}"`, 'admin-only')}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
             if ($('ed-status')) $('ed-status').value = s.status;
             document.querySelectorAll('#edit-body [data-money]').forEach(el => { el.value = el.value === '' ? '' : formatNumber(parseMoney(el.value)); });
             $('edit-modal').style.display = 'flex';
@@ -2168,9 +2187,7 @@
         async function saveEdit(event) {
             event.preventDefault();
             const num = id => parseMoney(val(id));
-            const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), };
-            fields.price = num('ed-price');
-            if (isAdmin()) fields.cost = num('ed-cost');
+            const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), cost: num('ed-cost'), price: num('ed-price') };
             if ($('ed-status')) fields.status = val('ed-status');
             // Màu nằm trong tên sản phẩm ("Tên - Màu"): chỉ ghi lại tên khi màu thay đổi
             const cur = db.stock.find(x => x.id === $('edit-modal').dataset.id);
@@ -2243,7 +2260,7 @@
                 else { input.readOnly = false; }
                 renderInvoice();
             }
-            if (staff && currentView === 'profit') showView('invoice');
+            if (staff && ['import', 'profit'].includes(currentView)) showView('invoice');
         }
         // ==================== GIỜ HOÁ ĐƠN TỰ ĐỘNG ====================
         // Giờ tự chạy theo đồng hồ; chỉ dừng khi người dùng tự gõ lại giờ. Bấm "Giờ hiện tại" để chạy tự động lại.
@@ -2345,13 +2362,62 @@
             const el = $(id);
             if (el) el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } });
         });
+        // ==================== ĐỔI TÊN ĐĂNG NHẬP / MẬT KHẨU ====================
+        function openAccountModal() {
+            const s = getSession() || {};
+            $('acc-current').textContent = 'Đang đăng nhập: ' + (s.user || '(tài khoản chung)') + (s.name ? ' · ' + s.name : '') + ' · ' + (s.role === 'staff' ? 'Nhân viên' : 'Quản lý');
+            ['acc-old', 'acc-user', 'acc-new', 'acc-new2'].forEach(id => { $(id).value = ''; });
+            $('acc-error').textContent = '';
+            $('account-modal').style.display = 'flex';
+            $('acc-old').focus();
+        }
+        function closeAccountModal() {
+            $('account-modal').style.display = 'none';
+            ['acc-old', 'acc-new', 'acc-new2'].forEach(id => { $(id).value = ''; });
+        }
+        async function saveAccount(event) {
+            event.preventDefault();
+            const err = $('acc-error'), btn = $('acc-save');
+            const oldPass = $('acc-old').value, newUser = $('acc-user').value.trim();
+            const newPass = $('acc-new').value, newPass2 = $('acc-new2').value;
+            const cur = getSession() || {};
+            const changeUser = newUser && newUser !== cur.user;
+            if (!changeUser && !newPass) { err.textContent = 'Hãy nhập tên đăng nhập mới hoặc mật khẩu mới.'; return; }
+            if (changeUser && !/^[^\s]{3,40}$/.test(newUser)) { err.textContent = 'Tên đăng nhập 3-40 ký tự, không có dấu cách.'; return; }
+            if (newPass && newPass.length < 6) { err.textContent = 'Mật khẩu mới phải có ít nhất 6 ký tự.'; return; }
+            if (newPass && newPass !== newPass2) { err.textContent = 'Hai lần nhập mật khẩu mới chưa khớp.'; return; }
+            btn.disabled = true;
+            err.textContent = 'Đang lưu...';
+            try {
+                const r = await api('changeCredentials', { oldPassword: oldPass, newUsername: changeUser ? newUser : '', newPassword: newPass });
+                if (!r.ok) {
+                    const m = {
+                        wrong: 'Mật khẩu hiện tại không đúng.',
+                        exists: 'Tên đăng nhập này đã có người dùng.',
+                        weak: 'Tên đăng nhập hoặc mật khẩu mới chưa hợp lệ.',
+                        locked: 'Nhập sai quá nhiều lần. Thử lại sau 10 phút.',
+                        unsupported: 'Tài khoản chung của hệ thống không đổi được ở đây.',
+                        unknown: 'Apps Script chưa cập nhật bản mới (thiếu chức năng đổi tài khoản).'
+                    };
+                    err.textContent = m[r.error] || r.message || 'Không đổi được. Hãy kiểm tra Apps Script đã cập nhật chưa.';
+                    return;
+                }
+                if (r.user) { cur.user = r.user; try { sessionStorage.setItem('istore-session', JSON.stringify(cur)); } catch (e) {} }
+                closeAccountModal();
+                showToast('Đã đổi thông tin đăng nhập' + (r.relogin ? '. Vui lòng đăng nhập lại.' : ''));
+                if (r.relogin) logout();
+            } catch (e) {
+                if (e.message !== 'auth') err.textContent = 'Không kết nối được. Kiểm tra mạng rồi thử lại.';
+            } finally { btn.disabled = false; }
+        }
         // Esc hoặc bấm ra ngoài để đóng hộp thoại
         document.addEventListener('keydown', e => {
             if (e.key !== 'Escape') return;
             closeQrModal();
+            closeAccountModal();
             $('edit-modal').style.display = 'none';
         });
-        ['qr-modal', 'edit-modal'].forEach(id => {
+        ['qr-modal', 'edit-modal', 'account-modal'].forEach(id => {
             const m = $(id);
             if (m) m.addEventListener('mousedown', e => { if (e.target === m) m.style.display = 'none'; });
         });
