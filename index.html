@@ -2114,7 +2114,7 @@
                     $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ...(isAdmin() ? [['Giá nhập', 'num admin-only']] : []), ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
                         <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(s.condition)}</td>
                         <td class="num">${s.qtyIn}</td>${isAdmin() ? `<td class="num admin-only">${money(s.cost)}</td>` : ''}<td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
-                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger admin-only" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
+                        <td style="white-space:nowrap">${s.canDelete && s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger" data-del="${esc(s.id)}" title="Xóa sản phẩm nhập nhầm trong vòng 24 giờ">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
                 }
             },
             // ---------- TỒN KHO ----------
@@ -2209,8 +2209,9 @@
             const s = db.stock.find(x => x.id === button.dataset.del);
             if (!s) return;
             const label = s.name + (s.imei ? ' (' + s.imei + ')' : '');
-            if (!confirm(`Xóa "${label}" khỏi kho?\nDòng này sẽ bị xóa khỏi Google Sheet và không khôi phục lại được.`)) return;
-            await submitAction(button, 'delete', { id: s.id }, 'Đã xóa sản phẩm khỏi kho');
+            if (!s.canDelete) { alert('Chỉ được xóa sản phẩm trong vòng 24 giờ kể từ lúc nhập kho.'); return; }
+            if (!confirm(`Xóa sản phẩm nhập nhầm "${label}"?\nChỉ xóa được trong 24 giờ kể từ lúc nhập và khi sản phẩm chưa bán/xuất.`)) return;
+            await submitAction(button, 'delete', { id: s.id }, 'Đã xóa sản phẩm nhập nhầm khỏi kho');
         }
         async function cancelInvoice(button) {
             const number = button.dataset.cancel;
