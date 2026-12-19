@@ -2114,7 +2114,7 @@
                     $('in-table').innerHTML = table([['STT'], ['Ngày nhập'], ['Sản phẩm'], ['IMEI'], ['Pin'], ['Tình trạng'], ['SL', 'num'], ...(isAdmin() ? [['Giá nhập', 'num admin-only']] : []), ['Trạng thái'], ['']], list.slice(0, 200).map((s, i) => `<tr>
                         <td>${i + 1}</td><td style="white-space:nowrap">${esc(showDate(String(s.dateIn).slice(0, 10)))}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.imei)}</td><td>${s.battery ? esc(String(s.battery).replace('%', '')) + '%' : '-'}</td><td>${esc(s.condition)}</td>
                         <td class="num">${s.qtyIn}</td>${isAdmin() ? `<td class="num admin-only">${money(s.cost)}</td>` : ''}<td>${s.remaining > 0 ? `<select class="st-select ${stClass(s.status)}" data-status="${esc(s.id)}" aria-label="Trạng thái">${[...new Set([...STATUSES.slice(0, 4), s.status])].map(o => `<option${o === s.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : statusTag('Đã bán')}</td>
-                        <td style="white-space:nowrap">${s.canDelete ? `<button class="btn sm danger" data-del="${esc(s.id)}" title="Xóa sản phẩm nhập nhầm trong 24 giờ đầu">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
+                        <td style="white-space:nowrap">${s.remaining > 0 && s.remaining === s.qtyIn ? `<button class="btn sm danger admin-only" data-del="${esc(s.id)}" title="Xóa sản phẩm khỏi kho">Xóa</button>` : ''}</td></tr>`), 'Kho đang trống');
                 }
             },
             // ---------- TỒN KHO ----------
@@ -2181,7 +2181,7 @@
                 ${field('ed-color', 'Màu sắc', `autocomplete="off" placeholder="Băng Thanh" value="${esc(splitName(s.name)[1])}"`)}
                 ${field('ed-condition', 'Tình trạng', `value="${esc(s.condition)}"`)}${field('ed-battery', 'Pin (%)', `value="${esc(s.battery)}"`)}
                 ${s.remaining > 0 ? select('ed-status', 'Trạng thái', opts(statuses)) : ''}
-                ${field('ed-cost', 'Giá nhập (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.price)}"`, 'admin-only')}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
+                ${field('ed-cost', 'Giá nhập (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.price)}"`)}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
             if ($('ed-status')) $('ed-status').value = s.status;
             document.querySelectorAll('#edit-body [data-money]').forEach(el => { el.value = el.value === '' ? '' : formatNumber(parseMoney(el.value)); });
             $('edit-modal').style.display = 'flex';
@@ -2189,7 +2189,9 @@
         async function saveEdit(event) {
             event.preventDefault();
             const num = id => parseMoney(val(id));
-            const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), cost: num('ed-cost'), price: num('ed-price') };
+            const fields = { condition: val('ed-condition'), battery: val('ed-battery'), note: val('ed-note'), price: num('ed-price') };
+            // Giá bán cho phép cả Admin và nhân viên chỉnh sửa; giá nhập chỉ gửi từ giao diện Admin.
+            if (isAdmin()) fields.cost = num('ed-cost');
             if ($('ed-status')) fields.status = val('ed-status');
             // Màu nằm trong tên sản phẩm ("Tên - Màu"): chỉ ghi lại tên khi màu thay đổi
             const cur = db.stock.find(x => x.id === $('edit-modal').dataset.id);
@@ -2207,8 +2209,8 @@
             const s = db.stock.find(x => x.id === button.dataset.del);
             if (!s) return;
             const label = s.name + (s.imei ? ' (' + s.imei + ')' : '');
-            if (!confirm(`Xóa "${label}" khỏi kho?\nChỉ được xóa trong 24 giờ kể từ lúc nhập và sản phẩm chưa bán/xuất.\nDữ liệu nhập liên quan sẽ được đánh dấu hủy. Thao tác không thể hoàn tác.`)) return;
-            await submitAction(button, 'delete', { id: s.id }, 'Đã xóa sản phẩm nhập nhầm khỏi kho');
+            if (!confirm(`Xóa "${label}" khỏi kho?\nDòng này sẽ bị xóa khỏi Google Sheet và không khôi phục lại được.`)) return;
+            await submitAction(button, 'delete', { id: s.id }, 'Đã xóa sản phẩm khỏi kho');
         }
         async function cancelInvoice(button) {
             const number = button.dataset.cancel;
