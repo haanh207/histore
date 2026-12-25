@@ -353,6 +353,20 @@
             </div>
         </form>
     </div>
+    <div id="out-modal" class="no-print" style="display:none;position:fixed;inset:0;z-index:65;background:rgba(15,23,42,.65);align-items:center;justify-content:center;padding:16px;">
+        <form onsubmit="saveDirectOut(event)" autocomplete="off" style="background:#fff;color:#0f172a;border-radius:14px;padding:18px;width:100%;max-width:400px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;">
+            <div style="font-weight:800;color:#0b2259;">Bạn có muốn xuất trực tiếp không thông qua hóa đơn?</div>
+            <div id="out-device" style="font-size:13px;font-weight:700;"></div>
+            <div class="fld"><label for="rc-name">Tên người nhận</label><input id="rc-name"></div>
+            <div class="fld"><label for="rc-phone">Số điện thoại</label><input id="rc-phone" type="tel"></div>
+            <div class="fld"><label for="rc-address">Địa chỉ</label><input id="rc-address"></div>
+            <div class="muted">Lưu ý: không hoàn tác được trên web.</div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn danger" type="submit" style="flex:1">Xuất máy</button>
+                <button class="btn ghost" type="button" style="flex:1" onclick="closeOutModal()">Hủy</button>
+            </div>
+        </form>
+    </div>
     <div id="edit-modal" class="no-print"><form onsubmit="saveEdit(event)"><div id="edit-body" style="display:flex;flex-direction:column;gap:10px"></div>
         <div style="display:flex;gap:8px"><button class="btn" type="submit" style="flex:1">Lưu</button><button class="btn ghost" type="button" style="flex:1" onclick="document.getElementById('edit-modal').style.display='none'">Đóng</button></div></form></div>
     <datalist id="dl-imei"></datalist><datalist id="dl-names"></datalist><datalist id="dl-allnames"></datalist><datalist id="dl-cond"></datalist><datalist id="dl-pen"><option value="Body"><option value="Full box"></datalist>
@@ -1846,17 +1860,27 @@
 
         // ==================== XUẤT MÁY TRỰC TIẾP (KHÔNG QUA HOÁ ĐƠN) ====================
         const directKeys = {}; // giữ mã giao dịch để bấm lại khi lỗi mạng không bị xuất 2 lần
-        async function directOut(button) {
+        function directOut(button) {
             const s = db.stock.find(x => x.id === button.dataset.out);
             if (!s || s.remaining <= 0) return;
             if (items.some(i => i.stockId === s.id)) return showToast('Máy này đang có trong hoá đơn đang lập. Hãy xoá khỏi hoá đơn trước.', true);
-            const label = s.name + (s.imei ? ' · IMEI/Seri: ' + s.imei : '');
-            const qtyNote = s.remaining > 1 ? `\nChỉ xuất 1 cái (đang còn ${s.remaining}).` : '';
-            if (!confirm(`Bạn có muốn xuất trực tiếp không thông qua hóa đơn?\n\n${label}${qtyNote}\n\nLưu ý: không hoàn tác được trên web.`)) return;
-            const key = directKeys[s.id] || (directKeys[s.id] = newKey());
+            const modal = $('out-modal');
+            modal.dataset.id = s.id;
+            $('out-device').textContent = s.name + (s.imei ? ' · IMEI/Seri: ' + s.imei : '') + (s.remaining > 1 ? ` (chỉ xuất 1 cái, đang còn ${s.remaining})` : '');
+            modal.querySelector('form').reset();
+            modal.style.display = 'flex';
+            $('rc-name').focus();
+        }
+        function closeOutModal() { $('out-modal').style.display = 'none'; }
+        async function saveDirectOut(event) {
+            event.preventDefault();
+            const id = $('out-modal').dataset.id;
+            const name = val('rc-name'), phone = val('rc-phone'), address = val('rc-address');
+            const partner = [name, phone && 'SĐT: ' + phone, address && 'ĐC: ' + address].filter(Boolean).join(' · ');
+            const key = directKeys[id] || (directKeys[id] = newKey());
             const session = getSession() || {};
-            const ok = await submitAction(button, 'stockOut', { key, id: s.id, qty: 1, reason: 'Xuất trực tiếp (không hoá đơn)', partner: '', staff: session.name || '', note: '' }, 'Đã xuất máy trực tiếp khỏi kho');
-            if (ok) delete directKeys[s.id];
+            const ok = await submitAction(event.submitter, 'stockOut', { key, id, qty: 1, reason: 'Xuất trực tiếp (không hoá đơn)', partner, staff: session.name || '', note: '' }, 'Đã xuất máy trực tiếp khỏi kho');
+            if (ok) { delete directKeys[id]; closeOutModal(); }
         }
 
         // ==================== PDF HOÁ ĐƠN ====================
@@ -2004,9 +2028,11 @@
                     $('out-id').value = chosen;
                     const sales = {};
                     db.ledger.filter(l => l.type === 'BÁN' && l.stockId).forEach(l => { sales[l.stockId] = l; });
+                    const receivers = {};
+                    db.ledger.filter(l => l.type === 'XUẤT' && l.stockId).forEach(l => { receivers[l.stockId] = l.partner; });
                     const rows = db.stock.filter(s => s.remaining === 0 && /bán|xuất/i.test(s.status)).map(s => {
                         const l = sales[s.id];
-                        return { s, time: String(l ? l.time : s.dateOut || ''), date: (l ? l.time : s.dateOut || '').slice(0, 10), price: l ? l.revenue : s.price, number: l ? l.number : '', partner: l ? l.partner : '' };
+                        return { s, time: String(l ? l.time : s.dateOut || ''), date: (l ? l.time : s.dateOut || '').slice(0, 10), price: l ? l.revenue : s.price, number: l ? l.number : '', partner: l ? l.partner : receivers[s.id] || '' };
                     }).filter(r => (!val('sd-from') && !val('sd-to')) || (r.date && inRange(r.date, val('sd-from'), val('sd-to'))))
                       .filter(r => !val('sd-cat') || category(r.s.name) === val('sd-cat'))
                       .filter(r => matchText(val('sd-q'), r.s.name, r.s.imei, r.partner, r.number))
@@ -2222,7 +2248,7 @@
         });
         function resetData() {
             db = { stock: [], ledger: [], orders: [], loaded: false };
-            renderedView = ''; $('view-body').innerHTML = ''; $('edit-modal').style.display = 'none';
+            renderedView = ''; $('view-body').innerHTML = ''; $('edit-modal').style.display = 'none'; closeOutModal();
             fillDatalists(); showView('invoice');
         }
         // ==================== PHÂN QUYỀN (quản lý / nhân viên) ====================
@@ -2399,6 +2425,7 @@
             if (e.key !== 'Escape') return;
             closeQrModal();
             closeAccountModal();
+            closeOutModal();
             $('edit-modal').style.display = 'none';
         });
         ['qr-modal', 'edit-modal', 'account-modal'].forEach(id => {
