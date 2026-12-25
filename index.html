@@ -357,6 +357,7 @@
         <form onsubmit="saveDirectOut(event)" autocomplete="off" style="background:#fff;color:#0f172a;border-radius:14px;padding:18px;width:100%;max-width:400px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;">
             <div style="font-weight:800;color:#0b2259;">Bạn có muốn xuất trực tiếp không thông qua hóa đơn?</div>
             <div id="out-device" style="font-size:13px;font-weight:700;"></div>
+            <div class="fld"><label for="rc-price">Giá bán thực tế (đ)</label><input id="rc-price" inputmode="numeric" data-money></div>
             <div class="fld"><label for="rc-name">Tên người nhận</label><input id="rc-name"></div>
             <div class="fld"><label for="rc-phone">Số điện thoại</label><input id="rc-phone" type="tel"></div>
             <div class="fld"><label for="rc-address">Địa chỉ</label><input id="rc-address"></div>
@@ -1868,6 +1869,7 @@
             modal.dataset.id = s.id;
             $('out-device').textContent = s.name + (s.imei ? ' · IMEI/Seri: ' + s.imei : '') + (s.remaining > 1 ? ` (chỉ xuất 1 cái, đang còn ${s.remaining})` : '');
             modal.querySelector('form').reset();
+            $('rc-price').value = s.price === '' || s.price == null ? '' : formatNumber(s.price);
             modal.style.display = 'flex';
             $('rc-name').focus();
         }
@@ -1879,8 +1881,23 @@
             const partner = [name, phone && 'SĐT: ' + phone, address && 'ĐC: ' + address].filter(Boolean).join(' · ');
             const key = directKeys[id] || (directKeys[id] = newKey());
             const session = getSession() || {};
-            const ok = await submitAction(event.submitter, 'stockOut', { key, id, qty: 1, reason: 'Xuất trực tiếp (không hoá đơn)', partner, staff: session.name || '', note: '' }, 'Đã xuất máy trực tiếp khỏi kho');
-            if (ok) { delete directKeys[id]; closeOutModal(); }
+            const s = db.stock.find(x => x.id === id);
+            let price = parseMoney(val('rc-price'));
+            if (price === '' && s) price = s.price; // bỏ trống thì lấy giá bán dự kiến
+            if (price === '' && !confirm('Máy này chưa có giá bán nên sẽ KHÔNG được tính lợi nhuận. Vẫn xuất?')) return;
+            const button = event.submitter;
+            button.disabled = true;
+            try {
+                const r = await api('stockOut', { key, id, qty: 1, direct: true, price, reason: 'Xuất trực tiếp (không hoá đơn)', partner, staff: session.name || '', note: '' });
+                if (!r.ok) throw new Error(r.message || r.error);
+                delete directKeys[id];
+                closeOutModal();
+                if (price !== '' && !r.counted && !r.duplicate) alert('Máy đã xuất nhưng CHƯA được tính lợi nhuận: Apps Script chưa cập nhật bản mới. Hãy triển khai lại Code.gs.');
+                else showToast('Đã xuất máy trực tiếp khỏi kho');
+                await refreshData();
+            } catch (e) {
+                if (e.message !== 'auth') showToast(e.message, true);
+            } finally { button.disabled = false; }
         }
 
         // ==================== PDF HOÁ ĐƠN ====================
