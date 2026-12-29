@@ -2195,12 +2195,18 @@
             $('edit-modal').dataset.id = id;
             const statuses = [...new Set([...STATUSES.slice(0, 4), s.status])];
             $('edit-body').innerHTML = `<b style="color:#0b2259">${esc(splitName(s.name)[0])}</b>
+                ${field('ed-name', 'Tên sản phẩm', `autocomplete="off" value="${esc(splitStorage(splitName(s.name)[0])[0])}"`)}
+                ${field('ed-storage', 'Dung lượng', `autocomplete="off" list="dl-ed-storage" placeholder="256GB" value="${esc(splitStorage(splitName(s.name)[0])[1])}"`)}<datalist id="dl-ed-storage"><option value="64GB"><option value="128GB"><option value="256GB"><option value="512GB"><option value="1TB"><option value="2TB"></datalist>
                 ${field('ed-imei', 'IMEI / Seri', `autocomplete="off" value="${esc(s.imei)}"`)}
                 ${field('ed-color', 'Màu sắc', `autocomplete="off" placeholder="Băng Thanh" value="${esc(splitName(s.name)[1])}"`)}
                 ${field('ed-condition', 'Tình trạng', `value="${esc(s.condition)}"`)}${field('ed-battery', 'Pin (%)', `value="${esc(s.battery)}"`)}
                 ${s.remaining > 0 ? select('ed-status', 'Trạng thái', opts(statuses)) : ''}
                 ${field('ed-cost', 'Giá nhập (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.cost)}"`, 'admin-only')}${field('ed-price', 'Giá bán dự kiến (đ)', `inputmode="numeric" data-money autocomplete="off" value="${esc(s.price)}"`)}${field('ed-note', 'Ghi chú', `value="${esc(s.note)}"`)}`;
             if ($('ed-status')) $('ed-status').value = s.status;
+            // Apple Pencil (bút) không có dung lượng: ẩn dòng này
+            const syncStorage = () => { $('ed-storage').closest('.fld').style.display = category(val('ed-name')) === 'Apple Pencil' ? 'none' : ''; };
+            $('ed-name').addEventListener('input', syncStorage);
+            syncStorage();
             document.querySelectorAll('#edit-body [data-money]').forEach(el => { el.value = el.value === '' ? '' : formatNumber(parseMoney(el.value)); });
             $('edit-modal').style.display = 'flex';
         }
@@ -2211,12 +2217,20 @@
             // Giá bán cho phép cả Admin và nhân viên chỉnh sửa; giá nhập chỉ gửi từ giao diện Admin.
             if (isAdmin()) fields.cost = num('ed-cost');
             if ($('ed-status')) fields.status = val('ed-status');
-            // Màu nằm trong tên sản phẩm ("Tên - Màu"): chỉ ghi lại tên khi màu thay đổi
+            // Dung lượng và màu nằm trong tên sản phẩm ("Tên 256GB - Màu"): chỉ ghi lại tên khi có thay đổi
             const cur = db.stock.find(x => x.id === $('edit-modal').dataset.id);
             if (cur) {
                 const [baseName, oldColor] = splitName(cur.name);
+                const [oldName, oldStorage] = splitStorage(baseName);
+                const newName = val('ed-name').replace(/\s+/g, ' ');
+                if (!newName) return showToast('Tên sản phẩm không được để trống', true);
+                const pen = category(newName) === 'Apple Pencil';
+                let newStorage = pen ? '' : val('ed-storage').toUpperCase().replace(/\s+/g, '');
+                if (/^\d+$/.test(newStorage)) newStorage += Number(newStorage) <= 2 ? 'TB' : 'GB';
                 const newColor = val('ed-color').replace(/\s+/g, ' ');
-                if (newColor !== oldColor) fields.name = newColor ? `${baseName} - ${newColor}` : baseName;
+                const sameBase = newName === oldName.replace(/\s+/g, ' ') && (pen || newStorage === oldStorage);
+                const newBase = sameBase ? baseName : newName + (newStorage && !fold(newName).includes(fold(newStorage)) ? ' ' + newStorage : '');
+                if (newBase !== baseName || newColor !== oldColor) fields.name = newColor ? `${newBase} - ${newColor}` : newBase;
                 // IMEI / Seri: chỉ gửi khi có thay đổi
                 const newImei = val('ed-imei');
                 if (newImei !== String(cur.imei || '')) fields.imei = newImei;
